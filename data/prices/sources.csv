@@ -1,0 +1,3 @@
+id,name,area,report_date,price_kind,pdf,url
+da-ncr-2026-12-24,DA Daily Price Index,NCR,2026-12-24,prevailing,da-ncr-2026-12-24.pdf,https://www.da.gov.ph/wp-content/uploads/2026/12/December-24-2026-DPI-AFC.pdf
+dti-2026-05-11,DTI Suggested Retail Prices,PH,2026-05-11,suggested,dti-2026-05-11.pdf,https://dtiwebfiles.s3.ap-southeast-1.amazonaws.com/e-Presyo/SRP+Basic+Necessities+and+Prime+Commodities/2026/BNPC+SRP+BULLETIN.11+MAY+2026.0010.PSU+%5BCLEAN+A3-final%5D.pdf

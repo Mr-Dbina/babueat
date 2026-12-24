@@ -1,0 +1,222 @@
+# BabuEat blueprint
+
+Filled from the project template and sized for a two-person app. IDs are used in code reviews and tests.
+
+| Field | Value |
+|---|---|
+| Product | BabuEat |
+| Type | Android app |
+| Version | 0.1 |
+| Updated | 2026-12-25 |
+| Status | Building |
+
+## Assumptions and constraints
+
+| # | Type | Item | If wrong |
+|---|---|---|---|
+| A1 | Constraint | Two users, both on Android | iPhone needs a paid Apple account |
+| A2 | Constraint | No made-up prices. Every price has a source and date, or was typed by the user | The budget cannot be trusted |
+| A3 | Constraint | Plans cover 1 to 7 days | Change CON-1 |
+| A4 | Constraint | Stack: Expo, Supabase, Groq (chosen by the user) | |
+| A5 | Assumption | The product name is "BabuEat"; the login design says "Syncore" | Rename in `app.json` and the login screen |
+| A6 | Assumption | Both users share one household, plan and list | Schema already supports separate households |
+| A7 | Assumption | Palette and font come from the supplied login page | Change the theme file |
+| A8 | Assumption | The DTI bulletin of 11 May 2026 is the newest. None newer was found on 2026-12-25 | Import the newer one |
+| A9 | Constraint | No current Bicol price report was found; the DA Bicol site timed out on 2026-12-25 | Import it as a new source when available |
+| A10 | Assumption | Allergen tags on packaged food are deliberately broad and were not read from labels | Tell users to read the label |
+
+---
+
+# 1. Product requirements
+
+**Summary.** The user enters a peso budget and a number of days. The app returns meals, a grocery list and recipes that fit, using official Philippine prices.
+
+**Problem.** It is hard to know what a small budget can buy. A chatbot will answer, but it guesses prices.
+
+**Goal.** The total shown before shopping should match what the shopper pays closely enough to trust.
+
+### User stories
+
+| ID | Priority | Story | Done when |
+|---|---|---|---|
+| US-1 | P0 | Create an account and log in | Google and email both work; a forgotten password can be reset |
+| US-2 | P0 | Share a household with an invite code | Both phones show the same plan |
+| US-3 | P0 | Save setup once: people, region, appliances, diet, allergies, dislikes | It is not asked again and can be edited |
+| US-4 | P0 | Make a plan from a budget, 1 to 7 days, chosen meals and food at home | A plan shows the real total against the budget |
+| US-5 | P0 | Be told honestly when the budget is too small | The shortfall is shown in pesos |
+| US-6 | P0 | Swap one meal | Only that meal changes; the total is recalculated |
+| US-7 | P0 | Tick off a grocery list split into Palengke and Supermarket | Ticks appear on the other phone |
+| US-8 | P0 | Read a recipe | Ingredients scale with servings; steps are shown |
+| US-9 | P0 | See where a price came from and enter the price paid | The user's own price is used first |
+
+### Quality targets
+
+| ID | Area | Target |
+|---|---|---|
+| NFR-1 | Speed | A plan returns within 30 seconds or shows a retry message |
+| NFR-2 | Security | Row-level security on every table; the Groq key never reaches the phone |
+| NFR-3 | Money | Whole centavos only; no floating-point money |
+| NFR-4 | Safety | A declared allergen never appears in a saved plan |
+| NFR-5 | Accessibility | Text contrast 4.5:1, touch targets at least 44 px, labels on every control |
+| NFR-6 | Cost | Runs on free plans |
+
+### Not in v1
+
+Calories and macros, dish photos, store logos, iPhone, Play Store, payments, notifications, automatic price updates.
+
+---
+
+# 2. Technical requirements
+
+```
+Android app (Expo) --HTTPS--> Supabase: login, Postgres, realtime
+                                 |
+                                 +--> Edge Functions --> Groq
+```
+
+| Layer | Choice | Why | Rejected |
+|---|---|---|---|
+| App | Expo, React Native, TypeScript, Expo Router | Installs free as an APK | PWA: feels less native |
+| Database | Supabase Postgres | Prices, recipes and plans are linked data | Firestore: adding up linked prices is harder |
+| Login | Supabase Auth, Google and email | Same service as the database | Separate login service: more setup |
+| Server code | Supabase Edge Functions | Keeps the Groq key off the phone | Own server: one more thing to host |
+| AI | Groq `openai/gpt-oss-120b` | Supports strict JSON output | Preview models: may be withdrawn at short notice |
+
+### Making a plan
+
+1. Load prices, allergies, dislikes, appliances and food at home.
+2. Remove ingredients that are unsafe, disliked or have no price.
+3. Groq picks dishes using only the remaining ingredient IDs.
+4. Code rejects unknown IDs, checks allergens again and adds up the cost.
+5. If over budget, ask Groq once more with the exact excess. If still over, show the shortfall.
+6. Save the plan and grocery list together, or save nothing.
+
+Groq never supplies a price or a total.
+
+### Cost rules
+
+| ID | Rule |
+|---|---|
+| COST-1 | Price order: household price for the region, official regional price, then Metro Manila price with a label. DTI prices apply nationwide |
+| COST-2 | Add up each ingredient across the whole plan before rounding |
+| COST-3 | Round up to what can be bought: `buy_step` in `ingredients` (100 g, one egg, or one whole pack) |
+| COST-4 | Food already at home costs nothing |
+| COST-5 | An ingredient without a price is never offered to Groq |
+
+### Server functions
+
+| ID | Name | Input | Output | Errors |
+|---|---|---|---|---|
+| API-1 | `generate-plan` | budget, days, meals; or a meal to swap | saved plan ID | not signed in, invalid input, daily limit reached, Groq busy, no usable ingredients |
+| API-2 | `get-recipe` | plan meal ID | steps, saved after the first request | not signed in, not your meal, Groq busy |
+
+### Security
+
+| ID | Risk | Control |
+|---|---|---|
+| SEC-1 | Reading another household's data | Row-level security by household membership |
+| SEC-2 | Groq key leak | Supabase secret only |
+| SEC-3 | Guessing invite codes | Long random code; joining goes through a database function |
+| SEC-4 | Using up the Groq quota | Daily plan limit per household |
+| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks |
+
+---
+
+# 3. App flow and design
+
+```
+Login -> Create or join household -> Setup -> Home
+Home -> New plan -> Result -> Recipe
+                         \-> Grocery list -> Price details
+Home -> Settings
+```
+
+| ID | Screen | Stories |
+|---|---|---|
+| SCR-1 | Login, sign-up, password reset | US-1 |
+| SCR-2 | Create or join household | US-2 |
+| SCR-3 | Setup | US-3 |
+| SCR-4 | New plan | US-4 |
+| SCR-5 | Plan result | US-4, US-5, US-6 |
+| SCR-6 | Grocery list | US-7, US-9 |
+| SCR-7 | Recipe | US-8 |
+| SCR-8 | Settings | US-2, US-3 |
+
+Every screen has loading, empty, error and offline states. Buttons are disabled while a request runs.
+
+### Look
+
+| Token | Hex | Use |
+|---|---|---|
+| bg | `#d3e8c2` | Page background |
+| paper | `#fffefa` | Cards |
+| ink | `#1f2d22` | Text |
+| mute | `#43564a` | Secondary text |
+| deep | `#1c5a35` | Main button, selected state |
+| leaf | `#2f8f4e` | Awning, ticks |
+| kraft | `#cf9f68` | Paper-bag details |
+| line | `#e6e2d8` | Dividers |
+
+Font: Nunito 500, 700, 900. Light theme only. Sentence case. Prices are written as `₱1,234.50`.
+
+---
+
+# 4. Data
+
+Money columns end in `_centavos` and are integers.
+
+| Table | Holds | Who can access |
+|---|---|---|
+| `households` | name, invite code, region, people, appliances, diet, allergies, dislikes | members |
+| `household_members` | user and household | members |
+| `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens | everyone signed in, read only |
+| `price_sources` | name, area, report date, link | everyone signed in, read only |
+| `official_prices` | ingredient, source, price | everyone signed in, read only |
+| `household_prices` | ingredient, region, price paid, date | members |
+| `pantry_items` | food at home | members |
+| `plans` | budget, days, total, status | members |
+| `plan_meals` | day, meal, dish, ingredients, steps | members |
+| `grocery_items` | ingredient, quantity, cost, price source, ticked | members |
+
+| ID | Rule |
+|---|---|
+| CON-1 | `days` is between 1 and 7 |
+| CON-2 | Prices and budgets are greater than 0 |
+| CON-3 | One price per ingredient per source |
+
+### Price data on 2026-12-25
+
+| Source | Area | Used for |
+|---|---|---|
+| DA Daily Price Index, 24 December 2026 | Average of 33 Metro Manila markets | Palengke items, sugar, oil |
+| DTI Suggested Retail Prices, 11 May 2026 | Nationwide | Supermarket items |
+
+78 ingredients have an official price. 10 do not: ground pepper, coconut milk, tofu, tomato sauce, spaghetti, bihon, canton, oyster sauce, oats and cheese. The app asks for these before using them.
+
+DA prices are averages. DTI prices are suggestions. Neither promises what a given store charges.
+
+---
+
+# 5. Build plan
+
+| Step | Delivers | Done when | Status |
+|---|---|---|---|
+| 1 | Docs and prices | Every used price matches its PDF | Done |
+| 2 | Budget and allergy code | Tests pass | Next |
+| 3 | Database and login | A second household cannot see the first | |
+| 4 | Plan generation | Plans for 1, 3 and 7 days work | |
+| 5 | Grocery list, recipes, own prices | Ticks sync between two phones | |
+| 6 | APK | Installed on both phones | |
+
+### What could go wrong
+
+| ID | Severity | Failure | Prevention | Test |
+|---|---|---|---|---|
+| FAIL-1 | Critical | An allergen reaches a plan | Filter before Groq, check again after | TEST-1: Groq's reply contains an allergen |
+| FAIL-2 | Critical | Another household's data is visible | SEC-1 | TEST-2: second account reads and writes the first one's rows |
+| FAIL-3 | High | The total is lower than the real cost | COST-1 to COST-5 | TEST-3: packs, shared ingredients, missing price |
+| FAIL-4 | High | A price is matched to the wrong PDF row | The import stops unless exactly one row matches; prices are compared with the PDF | TEST-4: run the import script |
+| FAIL-5 | High | Groq is busy, slow or returns bad JSON | Retry message, nothing saved | TEST-5: simulate each case |
+| FAIL-6 | High | A double tap makes two plans | Button disabled, daily limit | TEST-6: tap twice |
+| FAIL-7 | Medium | Prices go stale | The date is shown beside each price | Manual check |
+| FAIL-8 | Medium | The free Supabase project pauses | Restart steps in the README | Manual check |

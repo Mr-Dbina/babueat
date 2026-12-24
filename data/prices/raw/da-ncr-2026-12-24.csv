@@ -1,0 +1,309 @@
+page,section,item,spec,price
+1,IMPORTED COMMERCIAL RICE,Basmati,,189.72
+1,IMPORTED COMMERCIAL RICE,Glutinous,,61.44
+1,IMPORTED COMMERCIAL RICE,Japonica/Jasponica,,59.80
+1,IMPORTED COMMERCIAL RICE,Other Special Rice,White Rice,60.45
+1,IMPORTED COMMERCIAL RICE,Premium,5% broken,55.07
+1,IMPORTED COMMERCIAL RICE,Well Milled,1-19% bran streak,49.05
+1,IMPORTED COMMERCIAL RICE,Regular Milled,20-40% bran streak,45.50
+1,LOCAL COMMERCIAL RICE,Glutinous,,74.68
+1,LOCAL COMMERCIAL RICE,Japonica/Jasponica,,n/a
+1,LOCAL COMMERCIAL RICE,Other Special Rice,Fragrant White Rice,60.17
+1,LOCAL COMMERCIAL RICE,Premium,5% broken,54.04
+1,LOCAL COMMERCIAL RICE,Well Milled,1-19% bran streak,48.90
+1,LOCAL COMMERCIAL RICE,Regular Milled,20-40% bran streak,45.78
+1,CORN PRODUCTS,Corn (White),"Cob, Glutinous",93.04
+1,CORN PRODUCTS,Corn (Yellow),"Cob, Sweet Corn",88.55
+1,CORN PRODUCTS,"Corn Grits (White, Food Grade)",Milled Corn Grains,100.00
+1,CORN PRODUCTS,"Corn Grits (Yellow, Food Grade)",Milled Corn Grains,103.33
+1,CORN PRODUCTS,"Corn Grits (Yellow, Feed Grade) No. 10","Particle size from 1.69 mm to 2.00 mm, passed through US Sieve No. 10 but are retained in US Sieve No. 12",47.00
+1,CORN PRODUCTS,"Corn Grits (Yellow, Feed Grade) No. 12","Particle size from 1.42 mm to 1.68 mm, passed through US Sieve No. 12 but are retained in US Sieve No. 14",46.60
+1,CORN PRODUCTS,"Corn Grits (Yellow, Feed Grade) No. 14","Particle size from 1.20 mm to 1.41 mm, passed through US Sieve No. 14 but are retained in US Sieve No. 16",46.50
+2,LEGUMES,Mungbean,"Dried, Green",145.68
+2,LEGUMES,Peanut,Dry with Shell,159.29
+2,LEGUMES,Peanut,"Raw, with Skin",122.84
+2,LEGUMES,Peanut,"Raw, without Skin",126.34
+2,LEGUMES,White Beans,Raw Beans,156.12
+2,FISHERIES AND SEAFOOD,Bonito (Frigate Tuna),Fresh or Chilled,n/a
+2,FISHERIES AND SEAFOOD,Cream Dory (Pangasius) Fillet,"Frozen, Fillet",164.62
+2,FISHERIES AND SEAFOOD,"Hiwas, Local","Medium, Fresh or Chilled",300.71
+2,FISHERIES AND SEAFOOD,"Hiwas, Imported","Medium, Frozen",200.00
+2,FISHERIES AND SEAFOOD,"Indian Mackerel (Alumahan), Local","Fresh, Whole Round (4-6 pcs/kg)",362.60
+2,FISHERIES AND SEAFOOD,"Indian Mackerel (Alumahan), Imported","Frozen, Whole Round (4-6 pcs/kg)",n/a
+2,FISHERIES AND SEAFOOD,Milkfish (Bangus),Large (1-2 pcs/kg),271.36
+2,FISHERIES AND SEAFOOD,Milkfish (Bangus),Medium (3-4 pcs/kg),241.77
+2,FISHERIES AND SEAFOOD,"Pompano (Pampano), Local","Medium, Fresh or Chilled",536.00
+2,FISHERIES AND SEAFOOD,"Pompano/Golden Pompano (Pampano), Imported","Medium, Frozen",479.66
+2,FISHERIES AND SEAFOOD,"Roundscad (Galunggong), Local","Male, Medium (12-14 pcs/kg), Fresh or Chilled",308.94
+2,FISHERIES AND SEAFOOD,"Roundscad (Galunggong), Imported","Male, Medium (12-14 pcs/kg), Frozen",256.00
+2,FISHERIES AND SEAFOOD,"Salmon Belly, Imported",Frozen,447.14
+2,FISHERIES AND SEAFOOD,"Salmon Head, Imported",Frozen,230.10
+2,FISHERIES AND SEAFOOD,"Sardines (Tamban), Local","Medium, Fresh or Chilled",217.93
+2,FISHERIES AND SEAFOOD,"Sardines (Tamban), Imported",Frozen,n/a
+2,FISHERIES AND SEAFOOD,"Spanish Mackerel (Tanigue), Local","Fresh, Whole Round (4-6 pcs/kg)",664.71
+2,FISHERIES AND SEAFOOD,"Spanish Mackerel (Tanigue), Imported","Frozen, Whole Round (4-6 pcs/kg)",n/a
+2,FISHERIES AND SEAFOOD,"Squid (Pusit Bisaya), Local","Medium, Fresh or Chilled",545.39
+2,FISHERIES AND SEAFOOD,"Squid (Pusit Kalawang), Imported","Medium, Frozen",255.63
+2,FISHERIES AND SEAFOOD,"Suahe (White Shrimp), Local","White, Medium (25-35 pcs/kg), Fresh or Chilled",542.75
+2,FISHERIES AND SEAFOOD,Tilapia,"Medium (5-6 pcs/kg), Fresh",158.90
+2,FISHERIES AND SEAFOOD,"Yellow-Fin Tuna (Tambakol), Local","Medium, Fresh or Chilled",303.30
+3,FISHERIES AND SEAFOOD,"Yellow-Fin Tuna (Tambakol), Imported",Frozen,n/a
+3,BEEF,"Brisket (Punta y Pecho), Local","Meat with Bones, Fresh or Chilled",452.90
+3,BEEF,"Brisket (Punta y Pecho), Imported",Frozen,400.00
+3,BEEF,"Chuck (Kadera sa Unahan), Local",Fresh or Chilled,441.33
+3,BEEF,"Chuck (Kadera sa Unahan), Imported",Frozen,n/a
+3,BEEF,"Flank (Camto), Local",Fresh or Chilled,470.94
+3,BEEF,"Flank (Camto), Imported",Frozen,n/a
+3,BEEF,"Fore Limb (Paypay at Kenchi sa Unahan), Local",Fresh or Chilled,500.00
+3,BEEF,"Fore Limb (Paypay at Kenchi sa Unahan), Imported",Frozen,n/a
+3,BEEF,"Forequarter, Local",Fresh or Chilled,522.00
+3,BEEF,"Forequarter, Imported",Frozen,n/a
+3,BEEF,"Loin (Tagiliran), Local",Fresh or Chilled,557.50
+3,BEEF,"Loin (Tagiliran), Imported",Frozen,n/a
+3,BEEF,"Plate (Tadyang), Local",Fresh or Chilled,449.17
+3,BEEF,"Plate (Tadyang), Imported",Frozen,n/a
+3,BEEF,"Rib Eye, Local",Fresh or Chilled,487.39
+3,BEEF,"Rib Eye, Imported",Frozen,n/a
+3,BEEF,"Rib Set (Kadera sa Hulihan), Local",Fresh or Chilled,446.96
+3,BEEF,"Rib Set (Kadera sa Hulihan), Imported",Frozen,n/a
+3,BEEF,"Rump (Tapadera), Local","Lean Meat, Fresh or Chilled",512.04
+3,BEEF,"Rump (Tapadera), Imported",Frozen,432.86
+3,BEEF,"Rump Steak, Local",Fresh or Chilled,539.17
+3,BEEF,"Rump Steak, Imported",Frozen,470.00
+3,BEEF,"Short Ribs, Local",Fresh or Chilled,436.19
+3,BEEF,"Short Ribs, Imported",Frozen,n/a
+3,BEEF,"Sirloin (Lomo), Local",Fresh or Chilled,511.54
+3,BEEF,"Sirloin (Lomo), Imported",Frozen,n/a
+3,BEEF,"Striploin, Local",Fresh or Chilled,537.86
+4,BEEF,"Striploin, Imported",Frozen,n/a
+4,BEEF,"Tenderloin, Local",Fresh or Chilled,810.65
+4,BEEF,"Tenderloin, Imported",Frozen,n/a
+4,BEEF OFFALS,"Heart, Local",Fresh or Chilled,293.72
+4,BEEF OFFALS,"Heart, Imported",Frozen,n/a
+4,BEEF OFFALS,"Kidney, Local",Fresh or Chilled,287.30
+4,BEEF OFFALS,"Kidney, Imported",Frozen,n/a
+4,BEEF OFFALS,"Liver (Atay), Local",Fresh or Chilled,294.17
+4,BEEF OFFALS,"Liver (Atay), Imported",Frozen,n/a
+4,BEEF OFFALS,"Lungs, Local",Fresh or Chilled,269.00
+4,BEEF OFFALS,"Lungs, Imported",Frozen,n/a
+4,BEEF OFFALS,"Flat Tripe (Rumen), Local","Fresh or Chilled; Smoothest, thickest part, and forming a large, flat lining",307.33
+4,BEEF OFFALS,"Flat Tripe (Rumen), Imported","Frozen; Smoothest, thickest part, and forming a large, flat lining",n/a
+4,BEEF OFFALS,"Honeycomb Tripe (Reticulum)/Tuwalya, Local",Fresh or Chilled; Honeycomb pattern,299.80
+4,BEEF OFFALS,"Honeycomb Tripe (Reticulum)/Tuwalya, Imported",Frozen; Honeycomb pattern,240.00
+4,BEEF OFFALS,"Leaf Tripe (Omasum), Local",Fresh or Chilled; Folded and leaf-like layers,284.62
+4,BEEF OFFALS,"Leaf Tripe (Omasum), Imported",Frozen; Folded and leaf-like layers,n/a
+4,BEEF OFFALS,"Reed Tripe (Abomasum), Local",Fresh or Chilled,300.83
+4,BEEF OFFALS,"Reed Tripe (Abomasum), Imported",Frozen,n/a
+4,BEEF OFFALS,"Large Intestine, Local",Fresh or Chilled,284.79
+4,BEEF OFFALS,"Large Intestine, Imported",Frozen,n/a
+4,BEEF OFFALS,"Small Intestine, Local",Fresh or Chilled,288.14
+4,BEEF OFFALS,"Small Intestine, Imported",Frozen,n/a
+4,BEEF OFFALS,"Tongue (Dila), Local",Fresh or Chilled,519.06
+4,BEEF OFFALS,"Tongue (Dila), Imported",Frozen,n/a
+4,BUFFALO,"Forequarter, Local",Fresh or Chilled,326.67
+4,BUFFALO,"Forequarter, Imported",Frozen,n/a
+4,BUFFALO,"Meat, Local",Fresh or Chilled,398.33
+5,BUFFALO,"Meat, Imported",Frozen,n/a
+5,BUFFALO,"Trimmings, Local",Fresh or Chilled,150.00
+5,BUFFALO,"Trimmings, Imported",Frozen,n/a
+5,PORK,"Belly (Liempo), Local",Fresh or Chilled,374.48
+5,PORK,"Belly (Liempo), Imported",Frozen,315.10
+5,PORK,"Boston Shoulder (Paypay), Local",Fresh or Chilled,315.42
+5,PORK,"Boston Shoulder (Paypay), Imported",Frozen,230.00
+5,PORK,"Chop, Local",Fresh or Chilled,318.12
+5,PORK,"Chop, Imported",Frozen,254.44
+5,PORK,"Fore Shank (Pata Unahan), Local",Fresh or Chilled,289.49
+5,PORK,"Fore Shank (Pata Unahan), Imported",Frozen,215.38
+5,PORK,"Head, Local",Fresh or Chilled,252.50
+5,PORK,"Head, Imported",Frozen,n/a
+5,PORK,"Hind Leg (Pigue), Local",Fresh or Chilled,316.77
+5,PORK,"Hind Leg (Pigue), Imported",Frozen,255.17
+5,PORK,"Hind Shank (Pata Hulihan), Local",Fresh or Chilled,287.08
+5,PORK,"Hind Shank (Pata Hulihan), Imported",Frozen,220.00
+5,PORK,"Jowls/Cheek (Pisngi), Local",Fresh or Chilled,273.46
+5,PORK,"Jowls/Cheek (Pisngi), Imported",Frozen,218.75
+5,PORK,"Loin (Lomo), Local",Fresh or Chilled,371.62
+5,PORK,"Loin (Lomo), Imported",Frozen,274.29
+5,PORK,"Picnic Shoulder (Kasim), Local",Fresh or Chilled,319.21
+5,PORK,"Picnic Shoulder (Kasim), Imported",Frozen,257.31
+5,PORK,"Rind/Skin, Local",Fresh or Chilled,108.70
+5,PORK,"Rind/Skin, Imported",Frozen,140.00
+5,PORK,"Snout, Local",Fresh or Chilled,272.50
+5,PORK,"Snout, Imported",Frozen,n/a
+5,PORK,"Spare Ribs, Local",Fresh or Chilled,302.76
+5,PORK,"Spare Ribs, Imported",Frozen,230.00
+5,PORK,"Tail, Local",Fresh or Chilled,272.07
+6,PORK,"Tail, Imported",Frozen,n/a
+6,PORK,"Trotters/Feet (Paa), Local",Fresh or Chilled,189.81
+6,PORK,"Trotters/Feet (Paa), Imported",Frozen,n/a
+6,PORK OFFALS,"Ears (Tainga), Local",Fresh or Chilled,259.62
+6,PORK OFFALS,"Ears (Tainga), Imported",Frozen,168.33
+6,PORK OFFALS,"Head Mask, Local","Fresh or Chilled; the head cut of a pig—including the skin, cheeks, ears, and snout",265.73
+6,PORK OFFALS,"Head Mask, Imported","Frozen; the head cut of a pig— including the skin, cheeks, ears, and snout",172.00
+6,PORK OFFALS,"Heart, Local",Fresh or Chilled,200.00
+6,PORK OFFALS,"Heart, Imported",Frozen,150.00
+6,PORK OFFALS,"Kidney, Local",Fresh or Chilled,170.48
+6,PORK OFFALS,"Kidney, Imported",Frozen,n/a
+6,PORK OFFALS,"Liver (Atay), Local",Fresh or Chilled,263.28
+6,PORK OFFALS,"Liver (Atay), Imported",Frozen,141.33
+6,PORK OFFALS,"Lungs, Local",Fresh or Chilled,178.60
+6,PORK OFFALS,"Lungs, Imported",Frozen,120.00
+6,PORK OFFALS,"Large Intestine, Local",Fresh or Chilled,169.41
+6,PORK OFFALS,"Large Intestine, Imported",Frozen,170.00
+6,PORK OFFALS,"Small Intestine, Local",Fresh or Chilled,178.04
+6,PORK OFFALS,"Small Intestine, Imported",Frozen,140.00
+6,PORK OFFALS,"Tongue (Dila), Local",Fresh or Chilled,276.01
+6,PORK OFFALS,"Tongue (Dila), Imported",Frozen,n/a
+6,LAMB,Lamb Meat,,n/a
+6,CHICKEN,"Breast (Pecho), Bounty Fresh","Fresh or Chilled, Branded",230.00
+6,CHICKEN,"Breast (Pecho), Magnolia","Fresh or Chilled, Branded",227.54
+6,CHICKEN,"Breast (Pecho), Unbranded","Fresh or Chilled, Unbranded",215.84
+7,CHICKEN,"Breast (Pecho), Imported",Frozen,290.00
+7,CHICKEN,"Drumstick, Bounty Fresh","Fresh or Chilled, Branded",230.00
+7,CHICKEN,"Drumstick, Magnolia","Fresh or Chilled, Branded",228.95
+7,CHICKEN,"Drumstick, Unbranded","Fresh or Chilled, Unbranded",218.06
+7,CHICKEN,"Drumstick, Imported",Frozen,170.00
+7,CHICKEN,"Feet (Paa/Adidas), Local","Fresh or Chilled, Unbranded",150.24
+7,CHICKEN,"Feet (Paa/Adidas), Imported",Frozen,n/a
+7,CHICKEN,"Leg Quarter, Bounty Fresh","Fresh or Chilled, Branded",230.00
+7,CHICKEN,"Leg Quarter, Magnolia","Fresh or Chilled, Branded",226.91
+7,CHICKEN,"Leg Quarter, Unbranded","Fresh or Chilled, Unbranded",217.57
+7,CHICKEN,"Leg Quarter, Imported",Frozen,185.63
+7,CHICKEN,"Neck, Local","Fresh or Chilled, Unbranded",147.68
+7,CHICKEN,"Neck, Imported",Frozen,100.00
+7,CHICKEN,"Rind/Skin, Local","Fresh or Chilled, Unbranded",150.83
+7,CHICKEN,"Rind/Skin, Imported",Frozen,n/a
+7,CHICKEN,"Thigh, Bounty Fresh","Fresh or Chilled, Branded",230.00
+7,CHICKEN,"Thigh, Magnolia","Fresh or Chilled, Branded",233.68
+7,CHICKEN,"Thigh, Unbranded","Fresh or Chilled, Unbranded",218.32
+7,CHICKEN,"Thigh, Imported",Frozen,n/a
+7,CHICKEN,"Wings (Pakpak), Bounty Fresh","Fresh or Chilled, Branded",230.00
+7,CHICKEN,"Wings (Pakpak), Magnolia","Fresh or Chilled, Branded",229.82
+7,CHICKEN,"Wings (Pakpak), Unbranded","Fresh or Chilled, Unbranded",219.55
+7,CHICKEN,"Wings (Pakpak), Imported",Frozen,n/a
+7,CHICKEN,"Whole Chicken, Bounty Fresh","Fresh or Chilled, Branded",190.00
+7,CHICKEN,"Whole Chicken, Magnolia","Fresh or Chilled, Branded",212.41
+7,CHICKEN,"Whole Chicken, Unbranded","Fresh or Chilled, Unbranded",202.35
+7,CHICKEN,"Whole Chicken, Imported",Frozen,n/a
+7,DUCK,"Duck Leg, Local",Fresh or Chilled,n/a
+7,DUCK,"Duck Leg, Imported",Frozen,n/a
+7,DUCK,"Meat, Local",Fresh or Chilled,n/a
+8,DUCK,"Meat, Imported",Frozen,n/a
+8,DUCK,"Peckin Duck, Local",Fresh or Chilled,n/a
+8,DUCK,"Peckin Duck, Imported",Frozen,n/a
+8,DUCK,Whole Duck,Intact duck for roasting and other preparations,n/a
+8,EGG,"Chicken Egg (White, Pewee)",41-45 grams/pc,6.58
+8,EGG,"Chicken Egg (White, Extra Small)",46-50 grams/pc,6.87
+8,EGG,"Chicken Egg (White, Small)",51-55 grams/pc,7.54
+8,EGG,"Chicken Egg (White, Medium)",56-60 grams/pc,8.17
+8,EGG,"Chicken Egg (White, Large)",61-65 grams/pc,8.79
+8,EGG,"Chicken Egg (White, Extra Large)",66-70 grams/pc,9.43
+8,EGG,"Chicken Egg (White, Jumbo)",71> grams/pc,9.99
+8,EGG,"Chicken Egg (Brown, Medium)",Medium,10.75
+8,EGG,"Chicken Egg (Brown, Large)",Large,10.75
+8,EGG,"Chicken Egg (Brown, Extra Large)",Extra Large,10.83
+8,CHICKEN OFFALS,"Intestine, Local",Fresh or Chilled,111.03
+8,CHICKEN OFFALS,"Intestine, Imported",Frozen,n/a
+8,CHICKEN OFFALS,"Gizzard, Local",Fresh or Chilled,188.02
+8,CHICKEN OFFALS,"Gizzard, Imported",Frozen,n/a
+8,CHICKEN OFFALS,"Heart, Local",Fresh or Chilled,228.85
+8,CHICKEN OFFALS,"Heart, Imported",Frozen,n/a
+8,CHICKEN OFFALS,"Kidney, Local",Fresh or Chilled,157.39
+8,CHICKEN OFFALS,"Kidney, Imported",Frozen,n/a
+8,CHICKEN OFFALS,"Liver (Atay), Local",Fresh or Chilled,233.31
+8,CHICKEN OFFALS,"Liver (Atay), Imported",Frozen,n/a
+8,CHICKEN OFFALS,"Proventriculus, Local",Fresh or Chilled,168.00
+8,CHICKEN OFFALS,"Proventriculus, Imported",Frozen,n/a
+8,LOWLAND VEGETABLES,Bitter Gourd (Ampalaya),4-5 pcs/kg,95.03
+8,LOWLAND VEGETABLES,Bottle Gourd (Upo),,49.38
+9,LOWLAND VEGETABLES,"Chilli (Green), Local",Haba/Panigang,142.40
+9,LOWLAND VEGETABLES,"Cucumber, Native/Local",,89.35
+9,LOWLAND VEGETABLES,Eggplant,3-4 Small Bundles,91.35
+9,LOWLAND VEGETABLES,Jute Leaves/Spinach (Saluyot),,93.28
+9,LOWLAND VEGETABLES,Papaya (Green),Medium (2-3 pcs/kg),55.96
+9,LOWLAND VEGETABLES,Native Pechay,3-4 Small Bundles,98.21
+9,LOWLAND VEGETABLES,Okra,,98.86
+9,LOWLAND VEGETABLES,Pole Sitao,3-4 Small Bundles,128.35
+9,LOWLAND VEGETABLES,Sponge Gourd (Patola),Ridged/Angular,86.32
+9,LOWLAND VEGETABLES,Squash,Flat-round and regularly ridged,61.98
+9,LOWLAND VEGETABLES,Tomato,"Ripe, 15-18 pcs/kg",72.85
+9,LOWLAND VEGETABLES,Winged Beans (Sigarilyas),,141.38
+9,HIGHLAND VEGETABLES,"Bell Pepper (Green), Local",Medium (151-250 gm/pc),258.31
+9,HIGHLAND VEGETABLES,"Bell Pepper (Green), Imported",,n/a
+9,HIGHLAND VEGETABLES,"Bell Pepper (Red), Local",Medium (151-250 gm/pc),230.26
+9,HIGHLAND VEGETABLES,"Bell Pepper (Red), Imported",,n/a
+9,HIGHLAND VEGETABLES,"Broccoli, Local",Medium (8-10 cm diam./bunch hd),274.00
+9,HIGHLAND VEGETABLES,"Broccoli, Imported",,269.06
+9,HIGHLAND VEGETABLES,"Cabbage (Rare Ball), Local",510 gm - 1 kg/head,78.51
+9,HIGHLAND VEGETABLES,"Cabbage (Scorpio), Local",750 gm - 1 kg/head,75.00
+9,HIGHLAND VEGETABLES,"Cabbage (Wonder Ball), Local",510 gm - 1 kg/head,78.39
+9,HIGHLAND VEGETABLES,"Cabbage, Imported",,n/a
+9,HIGHLAND VEGETABLES,"Carrots, Local",Medium (8-10 pcs/kg),119.04
+9,HIGHLAND VEGETABLES,"Carrots, Imported",,115.78
+9,HIGHLAND VEGETABLES,"Cauliflower, Local",Medium (8-10 cm diam./bunch hd),145.26
+9,HIGHLAND VEGETABLES,"Cauliflower, Imported",,n/a
+9,HIGHLAND VEGETABLES,"Celery, Local",Medium (501-800 gm),185.38
+9,HIGHLAND VEGETABLES,"Chayote, Local",Medium (301-400 gm),56.98
+9,HIGHLAND VEGETABLES,"Cucumber (Highland), Local",,102.41
+9,HIGHLAND VEGETABLES,"Habichuelas/Baguio Beans, Local",,122.56
+10,HIGHLAND VEGETABLES,"Lettuce (Green Ice), Local",,187.84
+10,HIGHLAND VEGETABLES,"Lettuce (Iceberg), Local",Medium (301-450 cm diam./bunch hd),198.40
+10,HIGHLAND VEGETABLES,"Lettuce (Romaine), Local",,185.32
+10,HIGHLAND VEGETABLES,"Lettuce, Imported",,n/a
+10,HIGHLAND VEGETABLES,"Pechay Baguio, Local",,84.78
+10,HIGHLAND VEGETABLES,"Radish, Local",Medium,90.98
+10,HIGHLAND VEGETABLES,"White Potato, Local",Medium (10-12 pcs/kg),135.82
+10,HIGHLAND VEGETABLES,"White Potato, Imported",,n/a
+10,SPICES,"Chilli (Red), Local",Tingala,226.53
+10,SPICES,"Tiger Chillies, Imported",,n/a
+10,SPICES,"Garlic, Native/Local","Whole, covered with outer skin, 3.0 cm and 3.9 cm in diam.",380.00
+10,SPICES,"Garlic, Imported","Whole, covered with outer skin, 3.0 cm and 3.9 cm in diam.",150.47
+10,SPICES,"Ginger, Local","Fresh, Loose, Medium (150-300 gm)",178.24
+10,SPICES,"Ginger, Imported","Fresh, Loose, Medium (150-300 gm)",138.28
+10,SPICES,"Red Onion, Local",Medium (13-15 pcs/kg),155.03
+10,SPICES,"Red Onion, Imported",Medium (13-15 pcs/kg),n/a
+10,SPICES,"Red Onion, Imported",Large,n/a
+10,SPICES,"White Onion, Local",Medium (13-15 pcs/kg),n/a
+10,SPICES,"White Onion, Imported",Medium (13-15 pcs/kg),133.64
+10,SPICES,"White Onion, Imported",Large,123.12
+10,FRUITS,Apple,"Fuji Variety, Medium (4-5 pcs/kg)",144.31
+10,FRUITS,Avocado,Ripe,409.43
+10,FRUITS,Banana (Lakatan),"Lakatan Variety, Ripe (8-10 pcs/kg)",94.91
+10,FRUITS,Banana (Latundan),"Latundan Variety, Ripe (10-12 pcs/kg)",78.89
+10,FRUITS,Banana (Saba),"Saba Variety, Ripe (7-10 pcs/kg)",66.97
+10,FRUITS,Calamansi,,156.34
+10,FRUITS,Dalandan,Medium,77.74
+10,FRUITS,Dragon Fruit,,279.66
+11,FRUITS,Grapes (Green),Green,270.00
+11,FRUITS,Grapes (Red),Red,186.88
+11,FRUITS,"Grapes (Red, Seedless)","Red, Seedless",244.50
+11,FRUITS,Guyabano,,153.50
+11,FRUITS,Honeydew Melon,,131.67
+11,FRUITS,Kiat-Kiat,,142.53
+11,FRUITS,Kiwi,,363.59
+11,FRUITS,Lemon,"Yellow, Ripe",162.74
+11,FRUITS,Longgan,,210.18
+11,FRUITS,Mango,"Carabao Variety, Ripe (3-4 pcs/kg)",219.53
+11,FRUITS,Mango,Indian Mango Variety,109.00
+11,FRUITS,Mangosteen,,236.57
+11,FRUITS,Melon,,102.70
+11,FRUITS,Orange,Medium,147.75
+11,FRUITS,Papaya,"Solo Variety, Ripe (2-3 pcs/kg)",82.17
+11,FRUITS,Pear,Yellow,138.73
+11,FRUITS,Pineapple,Ripe,145.11
+11,FRUITS,Pomelo,Ripe,181.88
+11,FRUITS,Ponkan,Medium,163.79
+11,FRUITS,Strawberry,Ripe,506.58
+11,FRUITS,Watermelon,"Round, Ripe",79.16
+11,ROOTCROPS,Sweet Potato (Violet),Tuber Skin Color: Red Purple; Tuber Flesh Color: Yellow,90.52
+11,ROOTCROPS,Sweet Potato (Yellow),Tuber Skin Color: Yellowish Purple; Tuber Flesh Color: Yellow,86.29
+11,OTHER BASIC COMMODITIES,Sugar (Refined),,81.69
+11,OTHER BASIC COMMODITIES,Sugar (Washed),,75.35
+11,OTHER BASIC COMMODITIES,Sugar (Brown),,72.44
+11,OTHER BASIC COMMODITIES,Salt (Rock),,22.99
+11,OTHER BASIC COMMODITIES,Salt (Iodized),,44.06
+12,OTHER BASIC COMMODITIES,Cooking Oil (Palm),1 Liter/bottle,102.74
+12,OTHER BASIC COMMODITIES,Cooking Oil (Coconut),1 Liter/bottle,150.57
+12,OTHER BASIC COMMODITIES,Cooking Oil (Minola),1 Liter/bottle,n/a
+12,OTHER BASIC COMMODITIES,Cooking Oil (Spring),1 Liter/bottle,150.00
+12,OTHER BASIC COMMODITIES,Cooking Oil (Palm Olein),1 Liter/bottle,146.50
