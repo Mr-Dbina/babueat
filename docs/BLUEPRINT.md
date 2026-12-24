@@ -199,14 +199,22 @@ DA prices are averages. DTI prices are suggestions. Neither promises what a give
 
 # 5. Build plan
 
-| Step | Delivers | Done when | Status |
-|---|---|---|---|
-| 1 | Docs and prices | Every used price matches its PDF | Done |
-| 2 | Budget and allergy code | Tests pass | Next |
-| 3 | Database and login | A second household cannot see the first | |
-| 4 | Plan generation | Plans for 1, 3 and 7 days work | |
-| 5 | Grocery list, recipes, own prices | Ticks sync between two phones | |
-| 6 | APK | Installed on both phones | |
+One phase at a time. Each phase ends with its check passing, a git commit and a stop for review.
+
+| Phase | Name | Delivers | Covers | Done when | Needs from the user | Status |
+|---|---|---|---|---|---|---|
+| 1 | Plan and prices | Blueprint, 78 official prices, import script | A2, FAIL-4 | Every used price matches its PDF | | Done |
+| 2 | Budget and allergy code | Cost, price order and allergen checks | COST-1 to COST-5, NFR-3, NFR-4 | TEST-1 and TEST-3 pass | | Next |
+| 3 | App skeleton | Expo project, theme, app icon, login screen design | SCR-1, A7 | The app opens on an Android phone | | |
+| 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes | Supabase account | |
+| 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household | Google Cloud login | |
+| 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited | | |
+| 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | |
+| 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | |
+| 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | |
+| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones | |
+
+Phase 10 installs the APK directly. The Play Store is not part of v1.
 
 ### What could go wrong
 
