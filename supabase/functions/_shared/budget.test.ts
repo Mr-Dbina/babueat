@@ -1,0 +1,159 @@
+// Run: node --test "supabase/functions/_shared/*.test.ts"
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import {
+  ALLERGENS, allergensInText, allowedIngredients, choosePrice, mealProblems, planCost,
+  type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type Region,
+} from './budget.ts';
+
+// Made-up numbers chosen for easy arithmetic. They are test inputs, not app prices.
+const ingredient = (id: string, price_qty: number | null, buy_step: number | null, allergens: string[] = []): Ingredient =>
+  ({ id, price_qty, buy_step, allergens });
+const rice = ingredient('rice', 1000, 100);
+const egg = ingredient('egg', 1, 1, ['egg']);
+const soy = ingredient('soy-sauce', 350, 350, ['soy', 'wheat']);
+const tofu = ingredient('tofu', null, null, ['soy']);
+const all = [rice, egg, soy, tofu];
+
+const official = (ingredient_id: string, price_centavos: number, area: OfficialPrice['area'] = 'NCR', report_date = '2026-12-24'): OfficialPrice =>
+  ({ ingredient_id, area, price_centavos, report_date });
+const own = (ingredient_id: string, price_centavos: number, price_qty: number, region: Region = 'NCR', paid_on = '2026-12-25'): HouseholdPrice =>
+  ({ ingredient_id, region, price_centavos, price_qty, paid_on });
+const prices = [official('rice', 5000), official('egg', 900), official('soy-sauce', 2000, 'PH')];
+
+const allow = (allergies: string[] = [], dislikes: string[] = [], household: HouseholdPrice[] = []) =>
+  allowedIngredients(all, { region: 'NCR', allergies, dislikes }, prices, household);
+const ids = (list: { id: string }[]) => list.map((i) => i.id);
+const meal = (...pairs: [string, number][]): Meal =>
+  ({ dish: 'Test dish', ingredients: pairs.map(([ingredient_id, qty]) => ({ ingredient_id, qty })) });
+
+// COST-1: price order
+test('own price for the region comes first', () => {
+  assert.deepEqual(choosePrice(rice, 'NCR', prices, [own('rice', 4500, 1000)]),
+    { price_centavos: 4500, price_qty: 1000, buy_step: 100, label: 'Your price', date: '2026-12-25' });
+});
+test('own price from another region is ignored', () => {
+  assert.equal(choosePrice(rice, 'NCR', prices, [own('rice', 4500, 1000, 'BICOL')])?.price_centavos, 5000);
+});
+test('Bicol uses the Bicol report when there is one', () => {
+  const p = choosePrice(rice, 'BICOL', [...prices, official('rice', 4800, 'BICOL')], []);
+  assert.deepEqual([p?.price_centavos, p?.label], [4800, 'Bicol price']);
+});
+test('Bicol falls back to a labelled Metro Manila price', () => {
+  const p = choosePrice(rice, 'BICOL', prices, []);
+  assert.deepEqual([p?.price_centavos, p?.label], [5000, 'Metro Manila price']);
+});
+test('nationwide prices are labelled as suggested', () => {
+  assert.equal(choosePrice(soy, 'BICOL', prices, [])?.label, 'Suggested price');
+});
+test('the newest report and the newest own price are used', () => {
+  assert.equal(choosePrice(rice, 'NCR', [official('rice', 1, 'NCR', '2026-11-01'), ...prices], [])?.price_centavos, 5000);
+  assert.equal(choosePrice(rice, 'NCR', prices, [own('rice', 1, 1000, 'NCR', '2026-01-01'), own('rice', 4500, 1000)])?.price_centavos, 4500);
+});
+test('an own pack size replaces the official pack size', () => {
+  const p = choosePrice(soy, 'NCR', prices, [own('soy-sauce', 5000, 1000)]);
+  assert.deepEqual([p?.price_qty, p?.buy_step], [1000, 1000]);
+});
+test('a tray price still lets eggs be bought one at a time', () => {
+  assert.equal(choosePrice(egg, 'NCR', prices, [own('egg', 24000, 30)])?.buy_step, 1);
+});
+
+// COST-5 and TEST-1: what Groq is offered
+test('an ingredient without a price is not offered until one is entered', () => {
+  assert.deepEqual(ids(allow()), ['rice', 'egg', 'soy-sauce']);
+  assert.deepEqual(ids(allow([], [], [own('tofu', 3000, 400)])), ['rice', 'egg', 'soy-sauce', 'tofu']);
+});
+test('allergens and dislikes are not offered', () => {
+  assert.deepEqual(ids(allow(['wheat'])), ['rice', 'egg']);
+  assert.deepEqual(ids(allow([], ['rice'])), ['egg', 'soy-sauce']);
+});
+test('an allergy the tags do not know is an error, not silently ignored', () => {
+  assert.throws(() => allow(['peanuts']), /peanuts/);
+});
+
+// TEST-1: what Groq answers
+test('a clean menu has no problems', () => {
+  assert.deepEqual(mealProblems([meal(['rice', 200])], allow(['egg']), ['egg']), []);
+});
+test('an allergen in the reply is rejected', () => {
+  assert.equal(mealProblems([meal(['rice', 200], ['egg', 2])], allow(['egg']), ['egg']).length, 1);
+});
+test('an allergen is rejected even if the allowed list was built wrongly', () => {
+  assert.equal(mealProblems([meal(['egg', 2])], allow(), ['egg']).length, 1);
+});
+test('an invented ingredient is rejected', () => {
+  assert.equal(mealProblems([meal(['truffle', 5])], allow(), []).length, 1);
+});
+test('an allergen named only in the dish title is rejected', () => {
+  assert.equal(mealProblems([{ ...meal(['rice', 200]), dish: 'Rice with egg' }], allow(['egg']), ['egg']).length, 1);
+});
+test('amounts must be whole and above zero, and a dish needs ingredients', () => {
+  for (const qty of [0, -100, 1.5, NaN]) {
+    assert.equal(mealProblems([meal(['rice', qty])], allow(), []).length, 1, String(qty));
+  }
+  assert.equal(mealProblems([meal()], allow(), []).length, 1);
+});
+test('recipe text is scanned for allergen words in English and Filipino', () => {
+  assert.deepEqual(allergensInText('Add the Eggs, then patis.', ['egg', 'fish', 'milk']), ['egg', 'fish']);
+  assert.deepEqual(allergensInText('Budburan ng mani at hipon', ['peanut', 'shellfish']), ['peanut', 'shellfish']);
+});
+test('eggplant is not egg and coconut milk is not milk', () => {
+  assert.deepEqual(allergensInText('Simmer eggplant in coconut milk (gata)', ['egg', 'milk']), []);
+  assert.deepEqual(allergensInText('Coconut milk, then fresh milk', ['milk']), ['milk']);
+});
+
+// COST-2 to COST-4 and TEST-3: the total
+test('an ingredient is added up across the plan before rounding', () => {
+  // 150 g + 150 g = 300 g = 15.00. Rounding each meal first would give 20.00.
+  assert.equal(planCost([meal(['rice', 150]), meal(['rice', 150])], allow(), [], 100000).total_centavos, 1500);
+});
+test('loose food rounds up to 100 g and packs to a whole pack', () => {
+  assert.deepEqual(planCost([meal(['rice', 101], ['soy-sauce', 15])], allow(), [], 100000).items, [
+    { ingredient_id: 'rice', buy_qty: 200, cost_centavos: 1000 },
+    { ingredient_id: 'soy-sauce', buy_qty: 350, cost_centavos: 2000 },
+  ]);
+});
+test('part of a centavo rounds up', () => {
+  const allowed = allow([], [], [own('rice', 4999, 1000)]);
+  assert.equal(planCost([meal(['rice', 100])], allowed, [], 100000).total_centavos, 500);
+});
+test('food at home is taken off before buying', () => {
+  const meals = [meal(['rice', 500], ['egg', 2])];
+  const cost = planCost(meals, allow(), [{ ingredient_id: 'rice', qty: 300 }, { ingredient_id: 'egg', qty: 6 }], 100000);
+  assert.deepEqual(cost.items, [{ ingredient_id: 'rice', buy_qty: 200, cost_centavos: 1000 }]);
+});
+test('a missing price stops the total instead of counting as zero', () => {
+  assert.throws(() => planCost([meal(['tofu', 100])], allow(), [], 100000), /tofu/);
+});
+test('the shortfall is exact, and an exact fit is not over', () => {
+  assert.equal(planCost([meal(['rice', 1000])], allow(), [], 4999).over_by_centavos, 1);
+  assert.equal(planCost([meal(['rice', 1000])], allow(), [], 5000).over_by_centavos, 0);
+});
+test('1 day and 7 days of the same meals', () => {
+  const day = [meal(['rice', 250], ['egg', 2]), meal(['rice', 250], ['soy-sauce', 30])];
+  assert.equal(planCost(day, allow(), [], 100000).total_centavos, 2500 + 1800 + 2000);
+  // 3500 g rice, 14 eggs, one 350 ml bottle
+  assert.equal(planCost(Array(7).fill(day).flat(), allow(), [], 100000).total_centavos, 17500 + 12600 + 2000);
+});
+
+// The real data files
+test('the real price files give 78 usable ingredients in both regions, with known allergens', () => {
+  const rows = (path: string) => {
+    const [head, ...lines] = readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8').trim().split(/\r?\n/)
+      .map((line) => [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1] ?? m[2]));
+    return lines.map((cells) => Object.fromEntries(head.map((key, i) => [key, cells[i]])));
+  };
+  const sources = new Map(rows('prices/sources.csv').map((s) => [s.id, s]));
+  const realPrices = rows('prices/official_prices.csv').map((p) => {
+    const source = sources.get(p.source_id)!;
+    return official(p.ingredient_id, Number(p.price_centavos), source.area as OfficialPrice['area'], source.report_date);
+  });
+  const real = rows('ingredients.csv').map((r) =>
+    ingredient(r.id, Number(r.price_qty) || null, Number(r.buy_step) || null, r.allergens ? r.allergens.split('|') : []));
+  assert.equal(real.length, 88);
+  for (const i of real) for (const a of i.allergens) assert.ok(ALLERGENS.includes(a), `${i.id}: ${a}`);
+  for (const region of ['NCR', 'BICOL'] as const) {
+    assert.equal(allowedIngredients(real, { region, allergies: [], dislikes: [] }, realPrices, []).length, 78);
+  }
+});

@@ -2,7 +2,7 @@
 
 An Android app that plans 1 to 7 days of meals within a peso budget, using official Philippine prices.
 
-The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). The app itself is not built yet; this repository currently holds the design and the price data.
+The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). The app itself is not built yet; this repository currently holds the design, the price data, and the budget and allergy code.
 
 ## Where prices come from
 
@@ -29,6 +29,14 @@ You need [uv](https://docs.astral.sh/uv/).
 
 The script stops if an ingredient matches no row or several rows. Fix `data/ingredients.csv`, never the price.
 
+## Run the tests
+
+You need Node 24 or newer.
+
+```
+node --test "supabase/functions/_shared/*.test.ts"
+```
+
 ## Files
 
 | Path | Purpose |
@@ -37,5 +45,6 @@ The script stops if an ingredient matches no row or several rows. Fix `data/ingr
 | `data/prices/sources.csv` | The reports in use |
 | `data/prices/raw/` | Everything read from each PDF |
 | `data/prices/official_prices.csv` | The prices the app will use |
+| `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
 
 Allergen tags on packaged food are deliberately broad and were not read from labels. Always check the package.

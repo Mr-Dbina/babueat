@@ -159,6 +159,22 @@ Every screen has loading, empty, error and offline states. Buttons are disabled 
 
 Font: Nunito 500, 700, 900. Light theme only. Sentence case. Prices are written as `₱1,234.50`.
 
+### Modern controls
+
+No screen uses an unstyled system control. Each control is built once in `components/` and reused.
+
+| ID | Instead of | Use |
+|---|---|---|
+| UI-1 | Default dropdown | Bottom sheet that slides up, with large rows, a tick on the choice, and search when there are more than 8 options |
+| UI-2 | Checkbox list | Tappable chips or cards with an icon and a clear selected state |
+| UI-3 | Number box for days and people | Day pills from 1 to 7; a plus and minus stepper for people |
+| UI-4 | Plain budget box | Large peso amount with a slider, also editable by typing |
+| UI-5 | System alert | Styled sheet for a decision, short toast for a result |
+| UI-6 | Spinner on a blank screen | Placeholder shapes in the layout of the coming content |
+| UI-7 | Instant state changes | Short press, tick and sheet animations, turned off when the phone asks for reduced motion |
+
+Custom controls must still meet NFR-5, including screen reader labels and the Android back button closing a sheet. The keyboard and Google's account chooser belong to the phone and cannot be restyled.
+
 ---
 
 # 4. Data
@@ -172,7 +188,7 @@ Money columns end in `_centavos` and are integers.
 | `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens | everyone signed in, read only |
 | `price_sources` | name, area, report date, link | everyone signed in, read only |
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
-| `household_prices` | ingredient, region, price paid, date | members |
+| `household_prices` | ingredient, region, price paid, quantity it bought, date | members |
 | `pantry_items` | food at home | members |
 | `plans` | budget, days, total, status | members |
 | `plan_meals` | day, meal, dish, ingredients, steps | members |
@@ -204,8 +220,8 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | Phase | Name | Delivers | Covers | Done when | Needs from the user | Status |
 |---|---|---|---|---|---|---|
 | 1 | Plan and prices | Blueprint, 78 official prices, import script | A2, FAIL-4 | Every used price matches its PDF | | Done |
-| 2 | Budget and allergy code | Cost, price order and allergen checks | COST-1 to COST-5, NFR-3, NFR-4 | TEST-1 and TEST-3 pass | | Next |
-| 3 | App skeleton | Expo project, theme, app icon, login screen design | SCR-1, A7 | The app opens on an Android phone | | |
+| 2 | Budget and allergy code | Cost, price order and allergen checks | COST-1 to COST-5, NFR-3, NFR-4 | TEST-1 and TEST-3 pass | | Done |
+| 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone | | Next |
 | 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes | Supabase account | |
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household | Google Cloud login | |
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited | | |
