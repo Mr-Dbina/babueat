@@ -38,6 +38,7 @@ You need [uv](https://docs.astral.sh/uv/).
    ```
 
 4. Compare `data/prices/official_prices.csv` with the PDF. The `pdf_page` column says where to look.
+5. Run `node scripts/build_seed.ts` to update `supabase/seed.sql`, which loads the database.
 
 The script stops if an ingredient matches no row or several rows. Fix `data/ingredients.csv`, never the price.
 
@@ -51,6 +52,8 @@ npm run typecheck
 npm run lint
 ```
 
+`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It makes two test accounts and deletes them at the end.
+
 ## Files
 
 | Path | Purpose |
@@ -60,6 +63,8 @@ npm run lint
 | `data/prices/raw/` | Everything read from each PDF |
 | `data/prices/official_prices.csv` | The prices the app will use |
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
+| `supabase/migrations/` | Tables, security rules and invite codes |
+| `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
 | `src/components/` | The app's own controls, UI-1 to UI-7 in the blueprint |
 | `src/theme.ts` | Colours and font names |

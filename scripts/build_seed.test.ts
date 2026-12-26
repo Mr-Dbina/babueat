@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+import { ALLERGENS } from '../supabase/functions/_shared/budget.ts';
+import { buildSeed, readCatalog } from './build_seed.ts';
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
+const migrations = readdirSync(new URL('../supabase/migrations/', import.meta.url))
+  .map((file) => read(`supabase/migrations/${file}`)).join('\n');
+
+test('supabase/seed.sql is up to date with the price files', () => {
+  assert.equal(read('supabase/seed.sql'), buildSeed());
+});
+
+test('78 ingredients have one official price each and 10 have none', () => {
+  const { ingredients, official_prices } = readCatalog();
+  const priced = new Set(official_prices.map((p) => p.ingredient_id));
+  assert.equal(official_prices.length, 78);
+  assert.equal(priced.size, 78);
+  const unpriced = ingredients.filter((i) => !priced.has(i.id));
+  assert.deepEqual(unpriced.map((i) => i.id).sort(), [
+    'bihon', 'black-pepper', 'canton', 'cheese', 'coconut-milk', 'oats', 'oyster-sauce', 'spaghetti', 'tofu', 'tomato-sauce',
+  ]);
+  for (const i of ingredients) assert.equal(i.price_qty === null, !priced.has(i.id), i.id);
+});
+
+test('the database accepts exactly the allergens the budget code knows', () => {
+  const lists = [...migrations.matchAll(/<@ array\[(.*?)\]/g)].map((m) => m[1].replaceAll("'", '').split(', '));
+  assert.deepEqual(lists, [ALLERGENS, ALLERGENS]);
+});
+
+test('money columns are integers and every table has row-level security', () => {
+  const money = [...migrations.matchAll(/^\s+(\w+_centavos) (\w+)/gm)];
+  assert.equal(money.length, 5);
+  for (const [, column, type] of money) assert.equal(type, 'integer', column);
+  const tables = [...migrations.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]);
+  assert.equal(tables.length, 10);
+  for (const table of tables) assert.ok(migrations.includes(`alter table public.${table} enable row level security;`), table);
+});
