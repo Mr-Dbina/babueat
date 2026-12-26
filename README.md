@@ -2,7 +2,19 @@
 
 An Android app that plans 1 to 7 days of meals within a peso budget, using official Philippine prices.
 
-The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). The app itself is not built yet; this repository currently holds the design, the price data, and the budget and allergy code.
+The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). This repository holds the design, the price data, the budget and allergy code, and the app skeleton. The login screens are a design preview and do not sign anyone in yet.
+
+## Open the app on an Android phone
+
+You need Node 24 or newer and a phone with USB debugging turned on.
+
+1. Run `npm install`.
+2. Connect the phone by USB and allow debugging when it asks.
+3. Run `npm run android`. It installs Expo Go if needed and opens the app.
+
+If another project already uses port 8081, run `npm run android -- --port 8090`.
+
+Expo Go shows its own icon on the home screen. The BabuEat icon appears only in a real build.
 
 ## Where prices come from
 
@@ -34,7 +46,9 @@ The script stops if an ingredient matches no row or several rows. Fix `data/ingr
 You need Node 24 or newer.
 
 ```
-node --test "supabase/functions/_shared/*.test.ts"
+npm test
+npm run typecheck
+npm run lint
 ```
 
 ## Files
@@ -46,5 +60,9 @@ node --test "supabase/functions/_shared/*.test.ts"
 | `data/prices/raw/` | Everything read from each PDF |
 | `data/prices/official_prices.csv` | The prices the app will use |
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
+| `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
+| `src/components/` | The app's own controls, UI-1 to UI-7 in the blueprint |
+| `src/theme.ts` | Colours and font names |
+| `assets/` | App icon and login art |
 
 Allergen tags on packaged food are deliberately broad and were not read from labels. Always check the package.

@@ -9,3 +9,7 @@ ios/
 __pycache__/
 *.apk
 *.aab
+expo-env.d.ts
+*.tsbuildinfo
+*.jks
+*.keystore

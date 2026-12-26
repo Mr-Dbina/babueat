@@ -221,8 +221,8 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 |---|---|---|---|---|---|---|
 | 1 | Plan and prices | Blueprint, 78 official prices, import script | A2, FAIL-4 | Every used price matches its PDF | | Done |
 | 2 | Budget and allergy code | Cost, price order and allergen checks | COST-1 to COST-5, NFR-3, NFR-4 | TEST-1 and TEST-3 pass | | Done |
-| 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone | | Next |
-| 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes | Supabase account | |
+| 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone; the home-screen icon is checked in phase 10, because Expo Go shows its own | | Done |
+| 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes | Supabase account | Next |
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household | Google Cloud login | |
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited | | |
 | 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | |
