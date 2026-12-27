@@ -232,6 +232,8 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 
+Some login settings exist only in the Supabase dashboard, not in this repository. Set them again if the project is recreated: the Reset Password email template, which shows `{{ .Token }}`; the email OTP length, 6 digits; and custom SMTP, once it is set up before phase 10.
+
 ### What could go wrong
 
 | ID | Severity | Failure | Prevention | Test |

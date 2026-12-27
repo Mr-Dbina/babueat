@@ -8,6 +8,7 @@ test('problemText names the cause of known errors', () => {
   assert.match(problemText({ code: 'same_password', status: 422 }), /different/);
   assert.match(problemText({ code: 'over_email_send_rate_limit', status: 429 }), /emails/);
   assert.match(problemText({ code: 'email_address_not_authorized', status: 400 }), /cannot send email/);
+  assert.equal(problemText({ code: 'otp_expired', status: 403 }), 'That code is incorrect or expired. Try again or request a new one.');
 });
 
 test('problemText recognises any rate limit by its status', () => {
@@ -33,7 +34,7 @@ test('readLink returns the code from a good link', () => {
 
 test('readLink explains a link that failed', () => {
   // An expired email link also says access_denied, so the error code decides.
-  assert.match(readLink({ error: 'access_denied', error_code: 'otp_expired' }).problem!, /expired/);
+  assert.match(readLink({ error: 'access_denied', error_code: 'otp_expired' }).problem!, /link has expired/);
   assert.match(readLink({ error: 'access_denied' }).problem!, /cancelled/);
   assert.match(readLink({ error: 'server_error', error_code: 'unexpected_failure' }).problem!, /Something went wrong/);
   assert.match(readLink({}).problem!, /not complete/);

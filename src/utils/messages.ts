@@ -15,7 +15,8 @@ const BY_CODE = new Map([
   ['signup_disabled', 'New accounts are closed right now.'],
   ['session_not_found', 'Your login has ended. Log in again.'],
   ['session_expired', 'Your login has ended. Log in again.'],
-  ['otp_expired', EXPIRED],
+  // Supabase gives a wrong code and an expired one the same error.
+  ['otp_expired', 'That code is incorrect or expired. Try again or request a new one.'],
   ['flow_state_not_found', EXPIRED],
   ['flow_state_expired', EXPIRED],
   ['bad_code_verifier', EXPIRED],
@@ -41,6 +42,7 @@ type LinkParams = { code?: string | string[]; error?: string | string[]; error_c
 export function readLink({ code, error, error_code }: LinkParams): { code: string; problem?: undefined } | { code?: undefined; problem: string } {
   if (typeof code === 'string' && code) return { code };
   if (error === 'access_denied' && !error_code) return { problem: 'The login was cancelled.' };
+  if (error_code === 'otp_expired') return { problem: EXPIRED };
   if (error || error_code) return { problem: problemText({ code: String(error_code) }) };
   return { problem: 'This link is not complete. Open it again from the email.' };
 }

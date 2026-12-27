@@ -25,8 +25,14 @@ export async function signUp(email: string, password: string): Promise<boolean> 
   return !!result.data.session;
 }
 
-export async function sendResetLink(email: string) {
-  check(await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: callbackUrl() }));
+/** Emails a 6-digit code. The Reset Password template in the Supabase dashboard must show `{{ .Token }}`. */
+export async function sendResetCode(email: string) {
+  check(await supabase.auth.resetPasswordForEmail(email.trim()));
+}
+
+/** Logs the user in, and `useAccount` then asks for the new password. */
+export async function verifyResetCode(email: string, code: string) {
+  check(await supabase.auth.verifyOtp({ email: email.trim(), token: code, type: 'recovery' }));
 }
 
 export async function setNewPassword(password: string) {
@@ -58,7 +64,7 @@ export async function openGoogle() {
 
 let last: { code: string; done: Promise<void> } | undefined;
 
-/** Swaps the code in a login or reset link for a session. A code works once, so a repeat gets the first answer. */
+/** Swaps the code in a login link for a session. A code works once, so a repeat gets the first answer. */
 export function finishLink(code: string): Promise<void> {
   if (last?.code !== code) last = { code, done: supabase.auth.exchangeCodeForSession(code).then(check) };
   return last.done;

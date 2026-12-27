@@ -8,7 +8,7 @@ import { useSubmit } from '@/hooks/use-submit';
 import { logOut, setNewPassword } from '@/utils/auth';
 import { MIN_PASSWORD, newPasswordProblem } from '@/utils/credentials';
 
-/** Shown after a reset link was opened. */
+/** Shown after a reset code was accepted. */
 export function NewPasswordScreen() {
   const { user, passwordSaved } = useAccount();
   const toast = useToast();
