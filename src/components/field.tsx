@@ -17,12 +17,12 @@ export function Field({ label, error, password = false, onFocus, onBlur, ...prop
     <View style={styles.wrap}>
       <View style={[styles.box, focused && styles.focused, !!error && styles.wrong]}>
         <TextInput
+          autoCapitalize="none"
           {...props}
           placeholder={label}
           placeholderTextColor={colors.mute}
           accessibilityLabel={error ? `${label}. ${error}` : label}
           secureTextEntry={password && !shown}
-          autoCapitalize="none"
           autoCorrect={false}
           onFocus={(e) => {
             setFocused(true);

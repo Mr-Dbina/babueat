@@ -2,7 +2,7 @@
 
 An Android app that plans 1 to 7 days of meals within a peso budget, using official Philippine prices.
 
-The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). This repository holds the design, the price data, the budget and allergy code, and the app skeleton. The login screens are a design preview and do not sign anyone in yet.
+The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). This repository holds the design, the price data, the budget and allergy code, and the app with accounts and shared households.
 
 ## Open the app on an Android phone
 
@@ -66,6 +66,7 @@ npm run lint
 | `supabase/migrations/` | Tables, security rules and invite codes |
 | `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
+| `src/screens/` | The screens that `src/app/index.tsx` chooses between, by account state |
 | `src/components/` | The app's own controls, UI-1 to UI-7 in the blueprint |
 | `src/theme.ts` | Colours and font names |
 | `assets/` | App icon and login art |

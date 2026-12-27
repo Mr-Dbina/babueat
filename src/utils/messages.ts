@@ -1,0 +1,46 @@
+// What the user reads when Supabase or the network says no. Keep this file free of imports so Node can test it.
+const FALLBACK = 'Something went wrong. Try again.';
+const EXPIRED = 'This link has expired or was already used. Ask for a new one.';
+
+const BY_CODE = new Map([
+  ['invalid_credentials', 'The email or password is not correct.'],
+  ['user_already_exists', 'This email already has an account. Log in instead.'],
+  ['email_exists', 'This email already has an account. Log in instead.'],
+  ['email_not_confirmed', 'Confirm your email first. The link is in your inbox.'],
+  ['email_address_invalid', 'This email address is not accepted. Use another one.'],
+  ['email_address_not_authorized', 'BabuEat cannot send email to this address yet.'],
+  ['weak_password', 'This password is too easy to guess. Use a longer one.'],
+  ['same_password', 'Use a password that is different from the old one.'],
+  ['over_email_send_rate_limit', 'Too many emails were sent. Wait one minute, or an hour if you already asked for several.'],
+  ['signup_disabled', 'New accounts are closed right now.'],
+  ['session_not_found', 'Your login has ended. Log in again.'],
+  ['session_expired', 'Your login has ended. Log in again.'],
+  ['otp_expired', EXPIRED],
+  ['flow_state_not_found', EXPIRED],
+  ['flow_state_expired', EXPIRED],
+  ['bad_code_verifier', EXPIRED],
+  // The app starts a link and must finish it, so a link asked for on another phone fails here.
+  ['pkce_code_verifier_not_found', EXPIRED],
+]);
+
+/** Any error from Supabase Auth, the database or fetch. The raw message is never shown. */
+export function problemText(error: unknown): string {
+  const { name = '', code = '', status, message = '' } = (error ?? {}) as { name?: string; code?: string; status?: number; message?: string };
+  const known = BY_CODE.get(code);
+  if (known) return known;
+  if (status === 429) return 'Too many tries. Wait a few minutes, then try again.';
+  if (name === 'AuthRetryableFetchError' || /network request failed|fetch failed/i.test(message)) {
+    return 'We could not reach BabuEat. Check your connection and try again.';
+  }
+  return FALLBACK;
+}
+
+type LinkParams = { code?: string | string[]; error?: string | string[]; error_code?: string | string[] };
+
+/** Reads what Supabase added to the link that opened the app. */
+export function readLink({ code, error, error_code }: LinkParams): { code: string; problem?: undefined } | { code?: undefined; problem: string } {
+  if (typeof code === 'string' && code) return { code };
+  if (error === 'access_denied' && !error_code) return { problem: 'The login was cancelled.' };
+  if (error || error_code) return { problem: problemText({ code: String(error_code) }) };
+  return { problem: 'This link is not complete. Open it again from the email.' };
+}

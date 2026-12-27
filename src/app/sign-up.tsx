@@ -5,8 +5,8 @@ import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { useToast } from '@/components/toast';
 import { useSubmit } from '@/hooks/use-submit';
+import { openGoogle, signUp } from '@/utils/auth';
 import { emailProblem, MIN_PASSWORD, newPasswordProblem } from '@/utils/credentials';
-import { previewAuth } from '@/utils/preview-auth';
 
 export default function SignUpScreen() {
   const router = useRouter();
@@ -19,10 +19,12 @@ export default function SignUpScreen() {
   const emailError = emailProblem(email);
   const passwordError = newPasswordProblem(password);
 
-  const signUp = (name: string, withEmail?: string) =>
-    submit(name, async () => {
-      await previewAuth(withEmail);
-      toast('Design preview: no account was created.');
+  // With a session, `/` moves on by itself and this screen closes.
+  const create = () =>
+    submit('email', async () => {
+      if (await signUp(email, password)) return;
+      toast('Check your email to confirm your account, then log in.');
+      router.dismissTo('/');
     });
 
   return (
@@ -56,10 +58,10 @@ export default function SignUpScreen() {
         disabled={!!busy}
         onPress={() => {
           setChecked(true);
-          if (!emailError && !passwordError) signUp('email', email);
+          if (!emailError && !passwordError) create();
         }}
       />
-      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => signUp('google')} />
+      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => submit('google', openGoogle)} />
       <AuthFooter question="Already have an account?" label="Log in" disabled={!!busy} onPress={() => router.dismissTo('/')} />
     </AuthScreen>
   );

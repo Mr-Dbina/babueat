@@ -4,8 +4,8 @@ import { AuthScreen } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { useSubmit } from '@/hooks/use-submit';
+import { sendResetLink } from '@/utils/auth';
 import { emailProblem } from '@/utils/credentials';
-import { previewAuth } from '@/utils/preview-auth';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
@@ -19,7 +19,7 @@ export default function ResetPasswordScreen() {
 
   if (sent) {
     return (
-      <AuthScreen compact title="Check your email" subtitle={`If ${email.trim()} has an account, a reset link is on its way. Design preview: nothing was sent.`}>
+      <AuthScreen compact title="Check your email" subtitle={`If ${email.trim()} has an account, a reset link is on its way. Open it on this phone.`}>
         <Button label="Use another email" onPress={() => setSent(false)} />
         {backToLogin}
       </AuthScreen>
@@ -46,7 +46,7 @@ export default function ResetPasswordScreen() {
           setChecked(true);
           if (emailError) return;
           submit('reset', async () => {
-            await previewAuth(email);
+            await sendResetLink(email);
             setSent(true);
           });
         }}

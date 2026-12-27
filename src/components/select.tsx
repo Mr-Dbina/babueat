@@ -8,7 +8,7 @@ import { Txt } from '@/components/txt';
 import { colors } from '@/theme';
 
 type Option = { value: string; label: string };
-type Props = { label: string; options: Option[]; value: string | null; onChange: (value: string) => void };
+type Props = { label: string; options: readonly Option[]; value: string | null; onChange: (value: string) => void };
 
 /** UI-1: replaces the system dropdown. */
 export function Select({ label, options, value, onChange }: Props) {

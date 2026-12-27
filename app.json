@@ -21,6 +21,7 @@
       "expo-router",
       "expo-status-bar",
       "expo-font",
+      "expo-web-browser",
       ["expo-splash-screen", { "backgroundColor": "#d3e8c2", "image": "./assets/bag/head.png", "imageWidth": 200 }]
     ]
   }
