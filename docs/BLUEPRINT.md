@@ -228,11 +228,11 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | |
 | 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | |
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | |
-| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth, `babueat://auth-callback` in the Supabase redirect URLs, and custom SMTP for emails to people outside the Supabase organization | |
+| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 
-Some login settings exist only in the Supabase dashboard, not in this repository. Set them again if the project is recreated: the Reset Password email template, which shows `{{ .Token }}`; the email OTP length, 6 digits; and custom SMTP, once it is set up before phase 10.
+Some login settings exist only in the Supabase dashboard, not in this repository. These are already configured: custom SMTP, using a Gmail App Password; the Reset Password email template, which shows `{{ .Token }}`; and the email OTP length, 6 digits. Set them again if the project is recreated. Only Google OAuth and `babueat://auth-callback` remain, for phase 10.
 
 ### What could go wrong
 
