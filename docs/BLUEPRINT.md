@@ -50,7 +50,7 @@ Filled from the project template and sized for a small app with one person per a
 | US-9 | P0 | See where a price came from and enter the price paid | The user's own price is used first |
 | US-10 | P0 | Get prices for where the phone is | The region comes from the phone's location, and the app works without it |
 | US-11 | P0 | Add a food that is not listed, and price any food without an official price | Only that account sees the food; new plans use it after it has a price |
-| US-12 | P1 | Set daily calories, with protein, fat and carbs for gym users | Phase 11 |
+| US-12 | P1 | Set daily calories, with protein, fat and carbs for gym users | Targets are saved and can be edited; New plan and Plan show them; 24 gym meals can be picked |
 | US-13 | P1 | Get plans that match the targets, and tap Eaten | Phase 12 |
 
 ### Quality targets
@@ -95,7 +95,7 @@ Android app (Expo) --HTTPS--> Supabase: login, Postgres
 5. If over budget, ask Groq once more with the exact excess. If still over, show the shortfall.
 6. Save the plan and grocery list together, or save nothing.
 
-Groq never supplies a price or a total.
+Groq never supplies a price or a total. Picking a gym meal does not use Groq: its ingredients and steps are fixed, and code checks them against the allergies and dislikes.
 
 ### Cost rules
 
@@ -111,7 +111,7 @@ Groq never supplies a price or a total.
 
 | ID | Name | Input | Output | Errors |
 |---|---|---|---|---|
-| API-1 | `generate-plan` | budget, days, meals; or a meal to swap | saved plan ID | not signed in, invalid input, not found, already running, setup changed, daily limit reached, Groq busy, bad reply, no usable ingredients |
+| API-1 | `generate-plan` | budget, days, meals; or a meal to swap; or a meal to swap, a gym meal and its version | saved plan ID | not signed in, invalid input, not found, already running, setup changed, gym meal blocked by an allergy or dislike, daily limit reached, Groq busy, bad reply, no usable ingredients |
 | API-2 | `get-recipe` | plan meal ID | dish, servings, ingredients and steps; the steps are saved after the first request | not signed in, invalid input, not found, setup changed, meal changed, daily recipe limit reached, Groq busy, bad reply |
 | API-3 | `save-price` | household, ingredient, price paid, amount bought | the plan's new total, or nothing without a plan | not signed in, invalid input, not found, already running, setup changed |
 
@@ -122,7 +122,7 @@ Groq never supplies a price or a total.
 | SEC-1 | Reading another account's data | Row-level security by the account's own record in `households`, with one account per record. The server functions pass row-level security, so they leave out other accounts' own foods themselves. Realtime is not used |
 | SEC-2 | Groq key leak | Supabase secret only |
 | SEC-3 | Withdrawn in phase 10: guessing invite codes | There are no codes, and nobody can join another account's record |
-| SEC-4 | Using up the Groq quota | 10 requests per account per Manila day, new plans and swaps together, and one at a time. 30 new recipes per account per Manila day |
+| SEC-4 | Using up the Groq quota | 10 requests per account per Manila day, new plans and swaps together, and one at a time. Picking a gym meal does not use Groq or count. 30 new recipes per account per Manila day |
 | SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Groq gets the ID of an own food in a plan request, made only of letters, numbers and dashes, not its typed name. Only the server writes plans and prices; in a plan, the user can change nothing but `ticked` |
 | SEC-6 | Location privacy | Approximate location only, while the app is open. The phone looks up the place name. Only the region is saved |
 
@@ -141,9 +141,9 @@ Home -> Setup, update location, log out
 |---|---|---|
 | SCR-1 | Login, sign-up, password reset | US-1 |
 | SCR-2 | Withdrawn in phase 10: create or join household | US-2 |
-| SCR-3 | Setup | US-3, US-10 |
-| SCR-4 | New plan | US-4, US-11 |
-| SCR-5 | Plan result | US-4, US-5, US-6 |
+| SCR-3 | Setup | US-3, US-10, US-12 |
+| SCR-4 | New plan | US-4, US-11, US-12 |
+| SCR-5 | Plan result | US-4, US-5, US-6, US-12 |
 | SCR-6 | Grocery list | US-7, US-9, US-11 |
 | SCR-7 | Recipe | US-8 |
 | SCR-8 | Settings. This is Home: Edit setup, prices near you and Log out. There is no separate screen | US-3, US-10 |
@@ -189,17 +189,18 @@ Money columns end in `_centavos` and are integers.
 
 | Table | Holds | Who can access |
 |---|---|---|
-| `households` | the private record of one account: region, appliances, diet, allergies, dislikes. `people` is always 1 | its account |
+| `households` | the private record of one account: region, appliances, diet, allergies, dislikes, goal, body weight and daily targets. `people` is always 1 | its account |
 | `household_members` | which record belongs to which account, one each | its account |
-| `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens, calories and macros when known, `household_id` for an own food | shared foods: everyone signed in, read only; own foods: their account can add and delete |
+| `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens, calories, macros and fiber when known, with their source, `edible_pct`, `household_id` for an own food | shared foods: everyone signed in, read only; own foods: their account can add and delete |
+| `dishes`, `dish_ingredients` | the 24 gym meals: steps, cut version, and amounts for one person | everyone signed in, read only |
 | `price_sources` | name, area, report date, link | everyone signed in, read only |
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
 | `household_prices` | ingredient, region, price paid, quantity it bought, date | members, read only |
 | `pantry_items` | food at home | members |
 | `plans` | budget, days, total, status | members, read only |
-| `plan_meals` | day, meal, dish, servings, ingredients, steps | members, read only |
+| `plan_meals` | day, meal, dish, servings, ingredients, steps, and the gym meal it came from | members, read only |
 | `grocery_items` | ingredient, quantity, cost, price source, ticked | members; they can change only `ticked` |
-| `plan_requests` | one row for each new plan, swap, new recipe or saved price, for the daily limits and the lock | server only |
+| `plan_requests` | one row for each new plan, swap, new recipe or saved price or picked gym meal, for the daily limits and the lock | server only |
 
 | ID | Rule |
 |---|---|
@@ -214,7 +215,7 @@ Money columns end in `_centavos` and are integers.
 | DA Daily Price Index, 24 December 2026 | Average of 33 Metro Manila markets | Palengke items, sugar, oil |
 | DTI Suggested Retail Prices, 11 May 2026 | Nationwide | Supermarket items |
 
-139 of the 256 ingredients have an official price. The other 117 do not, such as ground pepper, coconut milk, ground pork and tofu. A plan uses them only after the user types a price.
+139 of the 260 ingredients have an official price. The other 121 do not, such as ground pepper, coconut milk, ground pork and tofu. A plan uses them only after the user types a price.
 
 DA prices are averages. DTI prices are suggestions. Neither promises what a given store charges.
 
@@ -236,7 +237,7 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | A tick reaches a second member; an own price changes the total: `generate-plan` version 6, `get-recipe` version 1 and `save-price` version 1 are live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 159 of 159, and 7 of 7 checks pass on a Redmi Note 11 in Expo Go. The check with two real phones is in phase 10 | | Done |
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open: `generate-plan` version 7, `get-recipe` version 2 and `save-price` version 2 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 143 of 143, TEST-2 passes 219 of 219, and the user confirmed all 13 phone checks on a Redmi Note 11 in Expo Go | | Done |
 | 10 | One person, location, more foods | Private account, region from the phone, 256 foods, own foods | US-3, US-9 to US-11, SEC-1, SEC-6 | `npm test` passes 154 of 154, TEST-2 with the live Groq checks passes 238 of 238, `generate-plan` version 10, `get-recipe` version 4 and `save-price` version 4 are live on `hfgrwayzvkekjvaoqoxr`, and all 5 phone checks pass on a Redmi Note 11 | | Done |
-| 11 | Dishes and daily targets | 307 Filipino dishes with macros, calorie and gym questions | US-12 | Every dish is read in full; targets are saved and can be edited | Licence of the dish source | Planned |
+| 11 | Gym meals, macros and daily targets | 24 research-backed bodybuilding meals, sourced macros for 247 of 260 foods, goal, weight and daily targets in Setup. The first scope, 307 Filipino dishes, is deferred until their licence is clear | US-12 | Targets are saved and can be edited: migration `20261230100000_dishes_macros_targets.sql` is applied, `generate-plan` version 11, `get-recipe` version 5 and `save-price` version 5 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 189 of 189, TEST-2 passes 265 of 265, and all 9 phone checks pass on a Redmi Note 11 | | Done |
 | 12 | Matching plans and Eaten | Plans that meet the targets, a food log | US-13 | Calories within 5% when prices and budget allow it, and an honest shortfall when not | | Planned |
 | 13 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-13 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | Planned |
 
@@ -391,6 +392,66 @@ Known limits after phase 10:
 - Plans made before phase 10 keep their amounts for more than one person until a new plan is made. A swapped meal is for 1 person.
 - Google login does not work yet. The Google provider is off in Supabase, and `babueat://auth-callback` is not in its redirect URLs for the APK. Both are dashboard settings, and no code change is expected.
 - The allergen tags on packaged food are still broad estimates (A10).
+
+Phase 11 added macros, daily targets and 24 bodybuilding meals. Migration `20261230100000_dishes_macros_targets.sql` is applied to the hosted project. It adds the macro sources, `dishes`, `dish_ingredients`, and the goal, weight and targets in `households`, and lets `save_plan` save a gym meal.
+
+The scope changed. The 307 Filipino dishes are deferred until the licence of their source is clear. The 24 meals come from the user's PDF, "Bodybuilding meals backed by research", which is not in the repository.
+
+Macro coverage:
+
+| Item | Count |
+|---|---|
+| Shared foods with calories, protein, carbs and fat | 247 of 260: 230 from USDA FoodData Central, 17 from product labels in USDA's branded database |
+| Marked as an estimate, from a similar food | 57 of the 247 |
+| Without fiber only | 16 of the 247 |
+| Without macros, and in no gym meal | 13: pork skin, pork maskara, chicken isaw, goat skin, pork blood, chili leaves, dried gabi leaves, kamias, tamarind leaves, turmeric, pinipig, pork floss, nata de coco |
+
+Decisions in phase 11:
+
+1. Four foods without a price were added: plain nonfat Greek yogurt, salmon fillet, kangkong and skim milk. A gym meal can use a food without a price. The grocery list shows it under "Also buy, price not known".
+2. Pork loin stands in for pork tenderloin, and annatto seeds for annatto powder. Sinigang uses tamarind, not a mix. Grilled bangus uses foil only.
+3. The main protein follows the body weight, from amounts for 60, 70, 80, 90 and 100 kg. Without a weight, the amounts are for 80 kg. Meals already in a plan keep their amounts until they are picked or switched again.
+4. 15 meals have a cut version: 14 labelled in the PDF, and less rice in Sinigang.
+5. Rice is stored as raw rice. "To taste" items use small chosen amounts.
+6. The allergy check covers the ingredients, the steps, typed allergies and dislikes. The app and the server use the same code.
+7. Macros in a plan are shown against the targets. They do not change which meals Groq picks. That is phase 12.
+
+Differences from the PDF: the pork meals are 51 to 76 kcal higher, because of pork loin; the tuna meals have 6 to 8 g less protein, because of USDA canned tuna; the beef meals are up to 42 kcal lower, because of USDA lean sirloin.
+
+Results in phase 11:
+
+| Check | Result |
+|---|---|
+| `npm test` | 189 of 189 |
+| `npm run typecheck`, `npm run lint` | Pass |
+| `deno check` | 3 of 3 functions |
+| TEST-2, `npm run test:rls` | 265 of 265 |
+| `npm run test:rls -- --plan` | 4 of 4: one live plan, ₱120.39 of ₱400, in 3.6 s |
+| `npx expo export -p android` | Pass, 5.3 MB |
+| Phone checks on the Redmi Note 11 | 9 of 9, confirmed by the user |
+
+The phone checks covered:
+
+1. Setup: goal, weight, suggested targets, the doctor and water warnings, saving and opening again.
+2. New plan: the daily targets above the budget, and a plan for 1 day.
+3. Plan: calories and macros of the day against the targets.
+4. Picking a gym meal, with search and filters.
+5. Groceries: salmon and kangkong under "Also buy, price not known", and macros in the details sheet.
+6. Recipe: Lean chicken adobo with its own steps, and rice from 89 g to 53 g in the cut version.
+7. Weight: 90 g of chicken in the adobo at 60 kg.
+8. Allergy: Fish blocks Grilled bangus as "Not for you".
+9. Checks 1, 4 and 6 with a large font and TalkBack.
+
+No test accounts remain on the hosted project, and no package was added.
+
+Known limits after phase 11:
+
+- Gym meals are not checked against the cooking equipment.
+- 13 foods have no macros and 16 have no fiber. PhilFCT may fill them.
+- `edible_pct` rests on single sources for some fish: bangus 63% from one whole fish (clovegarden.com), and tilapia 36% from a fillet yield study (research.wur.nl). The yield of calamansi is unknown.
+- Canned tuna uses USDA numbers, not a Philippine label.
+- Google login still waits for the dashboard settings listed after phase 10.
+- No regional price report is loaded (A9), and the allergen tags on packaged food are still broad estimates (A10).
 
 Phase 13 installs the APK directly. The Play Store is not part of v1.
 

@@ -319,3 +319,54 @@ test('cleaning a dish name never hides an allergen', async () => {
   assert.deepEqual(await tries(meal('Garlic\u2011Free Rice', { rice: 200, garlic: 5 })), ['Plain rice', 2]);
   assert.deepEqual(await tries(meal('Chicken (No Egg)', { chicken: 100, egg: 1 })), ['Plain rice', 2]);
 });
+
+// Phase 11: gym meals
+const GYM = { id: 'egg-bowl', name: 'Egg bowl', steps: ['Boil the eggs.'], cut_note: 'Use less rice.', dish_ingredients: [
+  { ingredient_id: 'egg', qty: 5, scaled_qty: [3, 4, 5, 6, 7] }, { ingredient_id: 'rice', qty: 100, cut_qty: 50 },
+] };
+const PICK = { swap_meal_id: MEAL_ID, dish_id: 'egg-bowl', is_cut: true };
+
+test('readRequest accepts a gym meal, and refuses a broken one', () => {
+  assert.deepEqual(readRequest(PICK), PICK);
+  const bad = [{ dish_id: 'Egg bowl' }, { dish_id: '' }, { dish_id: null }, { dish_id: 5 }, { is_cut: undefined }, { is_cut: 'yes' }, { swap_meal_id: 'x' }];
+  for (const part of bad) assert.throws(() => readRequest({ ...PICK, ...part }), code('invalid_input'), JSON.stringify(part));
+});
+test('a gym meal is saved without Groq and with its own kind of request', async () => {
+  const theJob = job({ kept: [RICE], replaced: 'Tinola', dish: GYM });
+  const { db, saved } = store({ ...theJob, setup: { ...theJob.setup, body_kg: 60 } });
+  const kinds: string[] = [];
+  const { ask, asked } = groq();
+  await generatePlan(PICK, 'ana', { ...db, start: (home, kind) => { kinds.push(kind); return db.start(home, kind); } }, ask);
+  assert.deepEqual([kinds, asked.length], [['dish'], 0]);
+  // 3 eggs and 50 g of rice for each of 2 people, with 200 g of rice from the meal that stays.
+  assert.deepEqual(saved, [{
+    meals: [{ day: 1, meal: 'lunch', dish: 'Egg bowl', ingredients: [{ ingredient_id: 'egg', qty: 6 }, { ingredient_id: 'rice', qty: 100 }], dish_id: 'egg-bowl', is_cut: true }],
+    total_centavos: 6900,
+    groceries: [
+      { ingredient_id: 'rice', buy_qty: 300, cost_centavos: 1500, price_label: 'Metro Manila price', price_date: '2026-12-24' },
+      { ingredient_id: 'egg', buy_qty: 6, cost_centavos: 5400, price_label: 'Metro Manila price', price_date: '2026-12-24' },
+    ],
+  }]);
+});
+test('a gym meal that is refused frees the slot', async () => {
+  const { db, saved, isRunning } = store(job({ dish: GYM }, ['egg']));
+  await assert.rejects(generatePlan(PICK, 'ana', db, groq().ask), code('dish_blocked'));
+  assert.deepEqual([saved.length, isRunning()], [0, false]);
+});
+test('a swap by Groq has no gym meal in it, so the database clears the old one', async () => {
+  const plan = await choosePlan(job({ replaced: 'Egg bowl' }), groq(reply(RICE)).ask);
+  assert.ok(!('dish_id' in plan.meals[0]) && !('is_cut' in plan.meals[0]));
+});
+test('a kept gym meal may have a food without a price, and a meal from Groq may not', async () => {
+  const foods = [...ingredients, { ...ingredient('salmon', 1000, 100), unit: 'g' }];
+  const kept = { ...meal('Salmon', { salmon: 100 }), dish_id: 'salmon-bowl', dishes: { steps: ['Boil it.'] } };
+  const plan = await choosePlan(job({ ingredients: foods, kept: [kept] }), groq(reply(RICE)).ask);
+  assert.equal(plan.total_centavos, 1000);
+  await assert.rejects(choosePlan(job({ ingredients: foods, kept: [{ ...kept, dish_id: null }] }), groq(reply(RICE)).ask), code('setup_changed'));
+});
+test('Groq reads what a price gives without bone, shell and peel', async () => {
+  const { ask, asked } = groq(reply(RICE));
+  await choosePlan(job({ ingredients: ingredients.map((i) => (i.id === 'chicken' ? { ...i, edible_pct: 68 } : i)), pantry: [{ ingredient_id: 'chicken', qty: 500 }] }), ask);
+  assert.match(asked[0], /chicken \| ₱200\.00 for 680 g \| 68/);
+  assert.match(asked[0], /chicken 340 g/);
+});

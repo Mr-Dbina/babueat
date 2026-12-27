@@ -6,8 +6,12 @@ import {
   ALLERGIES, allergyLabel, applianceLabel, APPLIANCES, NO_ALLERGIES, OTHER, pickAllergies, readCustomAllergy, setupDone, setupForm, setupProblems, setupRow, toggle,
 } from './setup.ts';
 
-const EMPTY = { appliances: [], diet: null, allergies: [], dislikes: [] };
-const FILLED = { appliances: ['stove'], diet: 'Less salt', allergies: ['egg'], dislikes: ['okra'] };
+const NO_TARGETS = { goal: null, body_kg: null, target_kcal: null, target_protein_g: null, target_carbs_g: null, target_fat_g: null };
+const EMPTY = { appliances: [], diet: null, allergies: [], dislikes: [], ...NO_TARGETS };
+const FILLED = {
+  appliances: ['stove'], diet: 'Less salt', allergies: ['egg'], dislikes: ['okra'],
+  goal: 'build' as const, body_kg: 72.5, target_kcal: 2800, target_protein_g: 150, target_carbs_g: 0, target_fat_g: 80,
+};
 
 test('ALLERGIES offers exactly the allergens that budget.ts checks', () => {
   const offered = ALLERGIES.map((a) => a.value).filter((a) => a !== NO_ALLERGIES && a !== OTHER);

@@ -3,5 +3,5 @@ import { PlanScreen } from '@/screens/plan';
 
 export default function Plan() {
   const { active } = useAccount();
-  return active && <PlanScreen key={active.id} householdId={active.id} />;
+  return active && <PlanScreen key={active.id} household={active} />;
 }

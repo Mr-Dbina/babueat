@@ -31,6 +31,7 @@ const BY_CODE = new Map([
   ['daily_limit', 'You used all 10 plans and swaps for today. Try again tomorrow.'],
   ['recipe_limit', 'You opened 30 new recipes today. Recipes you opened before still work. Try again tomorrow.'],
   ['meal_changed', 'This meal was swapped while its recipe was being written. Go back and open it again.'],
+  ['dish_blocked', 'This gym meal has a food that you are allergic to or dislike. Choose another one.'],
   ['bad_reply', 'We could not get a safe answer this time. Nothing was saved. Try again.'],
   ['groq_busy', 'The meal planner is busy. Nothing was saved. Wait a minute, then try again.'],
   ['timeout', 'This took too long. Look at your current plan first, in case it finished. Then try again.'],

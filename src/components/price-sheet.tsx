@@ -8,6 +8,7 @@ import { useSubmit } from '@/hooks/use-submit';
 import { colors } from '@/theme';
 import { formatDate, priceLine } from '@/utils/groceries';
 import type { Food } from '@/utils/ingredients';
+import { foodMacros } from '@/utils/macros';
 import { problemText } from '@/utils/messages';
 import { parsePeso } from '@/utils/money';
 import { requestPrice } from '@/utils/plan';
@@ -94,6 +95,12 @@ function Form({ food, price, source, busy, error, onSave, onDelete }: FormProps)
         {source && (
           <Button variant="link" label="Open the price report" onPress={() => Linking.openURL(source.url).catch(() => setLinkFailed(true))} />
         )}
+        <Txt weight="bold" style={styles.macros}>{foodMacros(food)}</Txt>
+        {food.kcal !== null && food.macro_ref !== null && (
+          <Txt size={14} color={colors.mute}>
+            {food.macro_estimated ? 'Estimate from a similar food. ' : ''}{food.macro_source === 'label' ? 'Product label' : 'US Department of Agriculture'}: {food.macro_ref}
+          </Txt>
+        )}
         {linkFailed && <Txt size={14} weight="bold" color={colors.danger} accessibilityLiveRegion="polite">The report did not open.</Txt>}
       </ScrollView>
       <View style={styles.row}>
@@ -127,6 +134,7 @@ function Form({ food, price, source, busy, error, onSave, onDelete }: FormProps)
 const styles = StyleSheet.create({
   info: { flexGrow: 0, flexShrink: 1 },
   infoContent: { gap: 4, paddingHorizontal: 4 },
+  macros: { paddingTop: 8 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   box: { flex: 1, gap: 6 },
 });

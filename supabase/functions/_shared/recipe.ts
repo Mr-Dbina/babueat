@@ -1,6 +1,7 @@
 // Returns the cooking steps of one meal (API-2). Groq writes them once, and allergies are checked on every call (NFR-4).
 // The database and the network are passed in, so Node can test every rule.
 import { allergensInText, allergyName, hasAllergen, type Amount } from './budget.ts';
+import { textProblems } from './dish.ts';
 import { applianceNames, isRecord, isUuid, PlanError } from './plan.ts';
 
 export type RecipeMeal = {
@@ -9,7 +10,9 @@ export type RecipeMeal = {
   servings: number;
   ingredients: Amount[];
   steps: string[] | null;
-  /** The ingredients of this meal, as the catalog has them. */
+  /** The steps of a gym meal, which Groq never writes. */
+  dish_steps?: string[] | null;
+  /** The ingredients of this meal, as the catalog has them. For a gym meal, every food, because its steps name others. */
   foods: { id: string; name: string; unit: string; allergens: string[] }[];
   appliances: string[];
   /** The household's allergies now, not when the plan was made. */
@@ -101,6 +104,10 @@ export async function getRecipe(body: unknown, userId: string, store: RecipeStor
   const recipe = ({ dish, servings, ingredients }: RecipeMeal, steps: string[]) => ({ dish, servings, ingredients, steps });
 
   assertSafeMeal(meal);
+  if (meal.dish_steps) {
+    if (textProblems(meal.dish_steps, meal.foods, { allergies: meal.allergies, dislikes: [] }).length) throw new PlanError('setup_changed');
+    return recipe(meal, meal.dish_steps);
+  }
   // Saved steps that name a new allergy are written again.
   if (meal.steps && !allergensInText(meal.steps.join('\n'), meal.allergies).length) return recipe(meal, meal.steps);
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  ALLERGENS, allergensInText, allowedIngredients, choosePrice, hasAllergen, isKnownAllergy, mealProblems, planCost,
+  ALLERGENS, allergensInText, allowedIngredients, choosePrice, hasAllergen, isKnownAllergy, mealProblems, planCost, safeIngredients,
   type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type Region,
 } from './budget.ts';
 
@@ -204,7 +204,7 @@ test('the real price files give 139 usable ingredients in every region, with kno
   });
   const real = rows('ingredients.csv').map((r) =>
     ingredient(r.id, Number(r.price_qty) || null, Number(r.buy_step) || null, r.allergens ? r.allergens.split('|') : []));
-  assert.equal(real.length, 256);
+  assert.equal(real.length, 260);
   for (const i of real) for (const a of i.allergens) assert.ok(ALLERGENS.includes(a), `${i.id}: ${a}`);
   // Food in the real list for each new preset that has any.
   const blocked = (allergy: string) => real.filter((i) => hasAllergen(i, [allergy])).map((i) => i.id);
@@ -221,4 +221,20 @@ test('the real price files give 139 usable ingredients in every region, with kno
 test('rice flour and coconut cream do not count as wheat and milk', () => {
   assert.deepEqual(allergensInText('Bibingka with rice flour and coconut cream', ['wheat', 'milk', 'coconut']), ['coconut']);
   assert.deepEqual(allergensInText('Rice flour and wheat flour with cream', ['wheat', 'milk']), ['wheat', 'milk']);
+});
+
+// Phase 11: food is weighed without bone, shell and peel, and bought with it
+test('bone, shell and peel are added before buying, and food at home is weighed as bought', () => {
+  const bony = allow().map((i) => (i.id === 'rice' ? { ...i, edible_pct: 55 } : i));
+  // 165 g eaten is 300 g bought.
+  assert.deepEqual(planCost([meal(['rice', 165])], bony, [], 0).items, [{ ingredient_id: 'rice', buy_qty: 300, cost_centavos: 1500 }]);
+  assert.deepEqual(planCost([meal(['rice', 165])], bony, [{ ingredient_id: 'rice', qty: 200 }], 0).items[0].buy_qty, 100);
+  assert.deepEqual(planCost([meal(['rice', 165])], bony, [{ ingredient_id: 'rice', qty: 300 }], 0).items, []);
+  // Without a known share, the amount stays as it is.
+  assert.equal(planCost([meal(['rice', 165])], allow(), [], 0).items[0].buy_qty, 200);
+});
+test('a food without a price is listed and leaves the total alone', () => {
+  const foods = safeIngredients(all, { region: 'NCR', allergies: [], dislikes: [] }, prices, []);
+  const { items, unpriced, total_centavos } = planCost([meal(['rice', 200], ['tofu', 150])], foods, [{ ingredient_id: 'tofu', qty: 50 }], 0);
+  assert.deepEqual([ids(items.map((i) => ({ id: i.ingredient_id }))), unpriced, total_centavos], [['rice'], [{ ingredient_id: 'tofu', qty: 100 }], 1000]);
 });

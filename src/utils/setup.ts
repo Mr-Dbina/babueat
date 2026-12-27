@@ -1,5 +1,6 @@
 // Setup answers that need no phone (US-3), so Node can test this file.
 import { ALLERGEN_WORDS, CUSTOM, isKnownAllergy } from '../../supabase/functions/_shared/budget.ts';
+import { readTargets, targetForm, type TargetForm, type TargetProblems, type TargetRow } from './targets.ts';
 
 const MAX_DIET = 200;
 /** A choice on the screen only. The database stores it as an empty list. */
@@ -46,8 +47,8 @@ export function allergyLabel(id: string) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-type SetupRow = { appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[] };
-export type SetupForm = Omit<SetupRow, 'diet'> & { diet: string };
+type SetupRow = { appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[] } & TargetRow;
+export type SetupForm = Omit<SetupRow, 'diet' | keyof TargetRow> & { diet: string; targets: TargetForm };
 
 /** Every account starts without appliances, and the form does not save without one. */
 export const setupDone = ({ appliances }: Pick<SetupRow, 'appliances'>) => appliances.length > 0;
@@ -59,19 +60,23 @@ export function setupForm(row: SetupRow): SetupForm {
     // Before the first save, an empty list means that nobody was asked yet.
     allergies: setupDone(row) && !row.allergies.length ? [NO_ALLERGIES] : row.allergies,
     dislikes: row.dislikes,
+    targets: targetForm(row),
   };
 }
 
-export function setupProblems({ appliances, diet, allergies }: SetupForm) {
-  const problems: { appliances?: string; diet?: string; allergies?: string } = {};
+export function setupProblems({ appliances, diet, allergies, targets }: SetupForm) {
+  const problems: { appliances?: string; diet?: string; allergies?: string; targets?: TargetProblems } = {};
   if (!appliances.length) problems.appliances = 'Choose at least one.';
   if (diet.trim().length > MAX_DIET) problems.diet = `Use at most ${MAX_DIET} characters.`;
   if (!allergies.length) problems.allergies = 'Choose each allergy, or “No allergies”.';
+  const wrong = readTargets(targets).problems;
+  if (Object.keys(wrong).length) problems.targets = wrong;
   return problems;
 }
 
-export const setupRow = (form: SetupForm): SetupRow => ({
+export const setupRow = ({ targets, ...form }: SetupForm): SetupRow => ({
   ...form,
+  ...readTargets(targets).row,
   diet: form.diet.trim() || null,
   allergies: form.allergies.filter((a) => a !== NO_ALLERGIES),
 });

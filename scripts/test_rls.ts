@@ -60,7 +60,7 @@ async function newMember(label: string) {
   return { db, household, userId: user.id };
 }
 
-const CATALOG = ['ingredients', 'price_sources', 'official_prices'];
+const CATALOG = ['ingredients', 'price_sources', 'official_prices', 'dishes', 'dish_ingredients'];
 const MEMBER_TABLES = ['households', 'household_members', 'household_prices', 'pantry_items', 'plans', 'plan_meals', 'grocery_items'];
 
 /** One valid row and one change for each table. Members may write only to MEMBER_WRITES. */
@@ -197,7 +197,7 @@ async function run() {
   for (const table of CATALOG) {
     const found = must(`read ${table}`, await a.db.from(table).select(Object.keys(catalog[table][0]).join(','))) as unknown as Row[];
     check(`${table} matches the ${catalog[table].length} rows in data/`, isDeepStrictEqual(sorted(found), sorted(catalog[table])), `found ${found.length}`);
-    const key = table === 'official_prices' ? 'ingredient_id' : 'id';
+    const key = table === 'official_prices' || table === 'dish_ingredients' ? 'ingredient_id' : 'id';
     refused(`A adds to ${table}`, await a.db.from(table).insert(catalog[table][0]), DENIED);
     refused(`A changes ${table}`, await a.db.from(table).update({ [key]: 'x' }).eq(key, 'no-such-row'), DENIED);
     // Own foods may be deleted, so for this table the rules answer and not the grants.
@@ -447,6 +447,89 @@ async function ownFoods() {
   check('A deletes an unused food together with its price', !spared.code && gone.data?.length === 1 && left.length === 0, { spared, gone, left });
 }
 
+/** US-12: targets, and gym meals through generate-plan. Groq is not used. */
+async function gymMeals() {
+  const [a, b] = await Promise.all([newMember('gym-a'), newMember('gym-b')]);
+  console.log('\nGym meals and targets');
+  const { db, household } = a;
+  const set = (change: Row) => db.from('households').update(change).eq('id', household).select();
+  const targets = { goal: 'build', body_kg: 61.5, target_kcal: 2800, target_protein_g: 150, target_carbs_g: 300, target_fat_g: 80 };
+  const saved = await set({ ...targets, appliances: ['stove'] });
+  check('a member saves a goal, a weight and targets', !saved.error && isDeepStrictEqual({ ...saved.data[0], ...targets }, saved.data[0]), saved);
+  const COLUMNS = 'goal, body_kg, target_kcal, target_protein_g, target_carbs_g, target_fat_g';
+  noRows("B reads A's targets", await b.db.from('households').select(COLUMNS).eq('id', household));
+  noRows("B changes A's targets", await b.db.from('households').update({ target_kcal: 900 }).eq('id', household).select());
+  refused('nobody reads targets', await nobody.from('households').select(COLUMNS), DENIED);
+  for (const bad of [{ goal: 'bulk' }, { body_kg: 29 }, { body_kg: 301 }, { target_kcal: 799 }, { target_kcal: 10001 }, { target_protein_g: -1 }]) {
+    refused(`the setup ${JSON.stringify(bad)}`, await set(bad), BAD_VALUE);
+  }
+  refused('4 amounts for 5 weights', await admin.from('dish_ingredients').update({ scaled_qty: [1, 2, 3, 4] }).eq('dish_id', 'grilled-bangus').eq('ingredient_id', 'bangus'), BAD_VALUE);
+  refused('a shared food with macros and no source', await admin.from('ingredients').update({ macro_source: null }).eq('id', 'oats'), BAD_VALUE);
+
+  const plan: string = must('a plan', await save(household, newPlan()));
+  const read = async () => must('read the plan', await db.from('plan_meals').select('id, meal, dish, ingredients, dish_id, is_cut').eq('plan_id', plan).order('meal'));
+  const lunch = (await read()).find((m) => m.meal === 'lunch')!;
+  check('a normal meal has no gym meal', lunch.dish_id === null && lunch.is_cut === false, lunch);
+  const now = async () => (await read()).find((m) => m.id === lunch.id)!;
+  const kinds = async (kind: string) => must('count requests', await admin.from('plan_requests').select('id').eq('household_id', household).eq('kind', kind)).length;
+  // Uses up the day, so a gym meal that counted would be refused.
+  const rest = Array.from({ length: 10 - await kinds('plan') }, () => ({ household_id: household, kind: 'plan', finished_at: new Date().toISOString() }));
+  must('use the other plans of today', await admin.from('plan_requests').insert(rest).select());
+
+  const pick = (dish_id: string, is_cut = false, who = db) => invoke(who, 'generate-plan', { swap_meal_id: lunch.id, dish_id, is_cut });
+  const picked = await pick('salmon-kangkong-kamote');
+  const salmon = await now();
+  const amount = (meal: typeof salmon, id: string) => (meal.ingredients as { ingredient_id: string; qty: number }[]).find((i) => i.ingredient_id === id)?.qty;
+  check('a gym meal is saved after 10 plans', !picked.code && salmon.dish_id === 'salmon-kangkong-kamote' && !salmon.is_cut, { picked, salmon });
+  check('its protein fits 61.5 kg', amount(salmon, 'salmon') === 119, salmon);
+  const list = must('read groceries', await db.from('grocery_items').select('ingredient_id, buy_qty, cost_centavos').eq('plan_id', plan));
+  const [total] = must('read the total', await db.from('plans').select('total_centavos').eq('id', plan));
+  check('food without a price is not in the list or the total', !list.some((g) => ['salmon', 'kangkong'].includes(g.ingredient_id)) &&
+    total.total_centavos === list.reduce((sum, g) => sum + g.cost_centavos, 0), { list, total });
+  // 250 g of peeled kamote is 348 g with its peel.
+  check('peel is added to what is bought', list.find((g) => g.ingredient_id === 'kamote')?.buy_qty === 400, list);
+
+  const own = await invoke(db, 'save-price', { household_id: household, ingredient_id: 'salmon', price_centavos: 90000, price_qty: 1000 });
+  const added = must('read groceries', await db.from('grocery_items').select('buy_qty, cost_centavos').eq('plan_id', plan).eq('ingredient_id', 'salmon'));
+  check('a price for the salmon puts it in the list', !own.code && isDeepStrictEqual(added, [{ buy_qty: 200, cost_centavos: 18000 }]), { own, added });
+
+  const recipe = await invoke(db, 'get-recipe', { meal_id: lunch.id });
+  check('get-recipe gives the steps of the gym meal and uses no recipe', recipe.data?.steps?.length === 6 && (await kinds('recipe')) === 0, recipe);
+
+  const regular = await pick('shrimp-kalabasa-gata');
+  const before = await now();
+  const cut = await pick('shrimp-kalabasa-gata', true);
+  const after = await now();
+  check('the cut version changes the amounts of the same meal', !regular.code && !cut.code && !before.is_cut && after.is_cut && after.dish_id === before.dish_id &&
+    amount(before, 'rice-regular') === 78 && amount(after, 'rice-regular') === 43 && amount(after, 'shrimp') === amount(before, 'shrimp'), { regular, cut, before, after });
+
+  must('a shellfish allergy', await set({ allergies: ['shellfish'] }));
+  const recipeNow = await invoke(db, 'get-recipe', { meal_id: lunch.id });
+  check('TEST-1: the steps of a gym meal with a new allergy are not returned', recipeNow.code === 'setup_changed', recipeNow);
+  for (const [name, setup, dish] of [
+    ['a tagged allergy', { allergies: ['fish'] }, 'grilled-bangus'], ['a typed allergy that only the steps name', { allergies: ['other:vinegar'] }, 'lean-tapsilog'],
+    ['a dislike', { allergies: [], dislikes: ['tofu'] }, 'monggo-tokwa-bowl'],
+  ] as [string, Row, string][]) {
+    must('the setup', await set(setup));
+    const blocked = await pick(dish);
+    check(`blocked: a gym meal with ${name}`, blocked.code === 'dish_blocked' && (await now()).dish_id === 'shrimp-kalabasa-gata', blocked);
+  }
+  must('no limits', await set({ allergies: [], dislikes: [] }));
+  for (const [name, dish, is_cut, expected, who] of [
+    ['a gym meal that does not exist', 'no-such-dish', false, 'invalid_input', db], ['a cut version that does not exist', 'grilled-bangus', true, 'invalid_input', db],
+    ["B picks for A's plan", 'grilled-bangus', false, 'not_found', b.db], ['nobody picks', 'grilled-bangus', false, 'not_signed_in', nobody],
+  ] as [string, string, boolean, string, SupabaseClient][]) {
+    const bad = await pick(dish, is_cut, who);
+    check(`blocked: ${name}`, bad.code === expected, bad);
+  }
+  check('gym meals used none of the 10 plans', (await kinds('plan')) === 10, await kinds('plan'));
+
+  must('a new day', await admin.from('plan_requests').update({ manila_day: '2026-01-01' }).eq('household_id', household).select());
+  must('a normal swap', await save(household, { ...newPlan(), allergies: [], meals: [newPlan().meals[0]] }, lunch.id));
+  const normal = await now();
+  check('a normal swap clears the gym meal', normal.dish_id === null && normal.is_cut === false && normal.dish === 'Test dish', normal);
+}
+
 /** Real plans from Groq. Its free plan allows 8,000 tokens a minute, so it waits between plans. */
 async function realPlans() {
   const one = process.argv.includes('--plan');
@@ -514,7 +597,7 @@ async function cleanUp() {
 try {
   // Each part has its own households, so they run at the same time.
   const groqOnly = process.argv.includes('--live') || process.argv.includes('--plan');
-  const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, firstOpen, ownFoods];
+  const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, firstOpen, ownFoods, gymMeals];
   if (process.argv.includes('--plans') || groqOnly) parts.push(realPlans);
   for (const part of await Promise.allSettled(parts.map((start) => start()))) {
     if (part.status === 'rejected') failures.push(`Stopped early: ${part.reason instanceof Error ? part.reason.message : part.reason}`);

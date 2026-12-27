@@ -18,6 +18,7 @@ import { useSubmit } from '@/hooks/use-submit';
 import { LoadingScreen, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
 import { loadFoods, type Food } from '@/utils/ingredients';
+import { targetLine } from '@/utils/macros';
 import { problemText } from '@/utils/messages';
 import { requestPlan } from '@/utils/plan';
 import { draftProblems, MEALS, readDraft, type PlanDraft } from '@/utils/plan-draft';
@@ -55,7 +56,8 @@ function Form({ householdId, foods, pantry, saved }: { householdId: string; food
   const router = useRouter();
   const navigation = useNavigation();
   const toast = useToast();
-  const { locate } = useAccount();
+  const { active, locate } = useAccount();
+  const targets = active && targetLine(active);
   const { busy, error, submit } = useSubmit();
   const [draft, setDraft] = useState(saved);
   const [tried, setTried] = useState(false);
@@ -90,6 +92,13 @@ function Form({ householdId, foods, pantry, saved }: { householdId: string; food
           <Txt weight="black" size={28} accessibilityRole="header">New plan</Txt>
           <Txt color={colors.mute}>We choose meals that fit your budget. This replaces your current plan.</Txt>
         </View>
+        {!!targets && (
+          <View accessible style={styles.targets}>
+            <Txt weight="black">Your targets for one day</Txt>
+            <Txt weight="bold" color={colors.deep}>{targets}</Txt>
+            <Txt size={14} color={colors.mute}>A new plan is chosen for its price, not for these. Your plan shows how close each day is, and you can swap in gym meals.</Txt>
+          </View>
+        )}
         <BudgetInput
           label="Budget"
           value={draft.budget_centavos}
@@ -119,5 +128,6 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 24 },
   heading: { gap: 8 },
   card: { gap: 16, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
+  targets: { gap: 4, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
   center: { textAlign: 'center' },
 });

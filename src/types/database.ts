@@ -1,5 +1,7 @@
 // The tables in supabase/migrations/, as the app sees them. Change both together.
 import type { Amount, Region } from '../../supabase/functions/_shared/budget.ts';
+import type { DishIngredient } from '../../supabase/functions/_shared/dish.ts';
+import type { TargetRow } from '../utils/targets.ts';
 
 type Table<Row, Optional extends keyof Row = never> = {
   Row: Row;
@@ -30,7 +32,25 @@ export type Database = {
         protein_g: number | null;
         carbs_g: number | null;
         fat_g: number | null;
-      }, 'price_qty' | 'buy_step' | 'allergens' | 'household_id' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>;
+        fiber_g: number | null;
+        macro_source: 'usda' | 'label' | null;
+        macro_ref: string | null;
+        /** The numbers are of a similar food. */
+        macro_estimated: boolean;
+        /** How much of 100 g as bought is left without bone, shell or peel. */
+        edible_pct: number | null;
+      }, 'price_qty' | 'buy_step' | 'allergens' | 'household_id' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g' | 'macro_source' | 'macro_ref' |
+        'macro_estimated' | 'edible_pct'>;
+      dishes: ServerTable<{
+        id: string;
+        name: string;
+        category: 'breakfast' | 'chicken' | 'beef-pork' | 'fish-seafood' | 'plant-based' | 'shake-night';
+        minutes: number | null;
+        steps: string[];
+        cut_note: string | null;
+        source: string;
+      }>;
+      dish_ingredients: ServerTable<Required<DishIngredient> & { dish_id: string }>;
       price_sources: Table<{
         id: string;
         name: string;
@@ -52,7 +72,7 @@ export type Database = {
         diet: string | null;
         allergies: string[];
         dislikes: string[];
-      }, 'id' | 'people' | 'appliances' | 'diet' | 'allergies' | 'dislikes'>;
+      } & TargetRow, 'id' | 'people' | 'appliances' | 'diet' | 'allergies' | 'dislikes' | keyof TargetRow>;
       household_members: Table<{
         household_id: string;
         user_id: string;
@@ -91,6 +111,9 @@ export type Database = {
         steps: string[] | null;
         /** How many people the amounts in `ingredients` are for. */
         servings: number;
+        /** Null for a meal from Groq. */
+        dish_id: string | null;
+        is_cut: boolean;
       }>;
       grocery_items: ServerTable<{
         plan_id: string;

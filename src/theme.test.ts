@@ -20,7 +20,7 @@ test('NFR-5: text is at least 4.5:1 on every surface it is used on', () => {
     ['ink', 'bg'], ['ink', 'paper'], ['ink', 'white'],
     ['mute', 'bg'], ['mute', 'paper'], ['mute', 'white'],
     ['deep', 'paper'], ['white', 'deep'], ['white', 'ink'],
-    ['danger', 'bg'], ['danger', 'paper'],
+    ['danger', 'bg'], ['danger', 'paper'], ['danger', 'white'], ['deep', 'white'],
   ];
   for (const [text, surface] of pairs) {
     const ratio = contrast(colors[text], colors[surface]);

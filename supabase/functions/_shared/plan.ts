@@ -1,18 +1,20 @@
 // Makes a plan or swaps one meal (API-1). Groq only chooses dishes: every ID, allergen and price is checked here.
 // The database and the network are passed in, so Node can test every rule.
 import {
-  allergyName, allowedIngredients, mealProblems, OWN_PRICE, planCost,
-  type Amount, type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type PricedIngredient, type Region,
+  allergyName, hasPrice, mealProblems, OWN_PRICE, planCost, safeIngredients,
+  type Amount, type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type PricedIngredient, type Region, type SafeIngredient,
 } from './budget.ts';
+import { dishMeal, dishProblems, textProblems, type Dish } from './dish.ts';
 
 const MEAL_NAMES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealName = (typeof MEAL_NAMES)[number];
 type Slot = { day: number; meal: MealName };
-export type PlanMeal = Slot & Meal;
+/** `dishes` holds the steps of a gym meal. A meal from Groq has no `dish_id`. */
+export type PlanMeal = Slot & Meal & { dish_id?: string | null; is_cut?: boolean; dishes?: { steps: string[] } | null };
 
 // The app turns each code into a message in src/utils/messages.ts.
 const STATUS = {
-  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409, meal_changed: 409,
+  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409, meal_changed: 409, dish_blocked: 409,
   no_ingredients: 422, daily_limit: 429, recipe_limit: 429, server_error: 500, bad_reply: 502, groq_busy: 503,
 };
 export type PlanErrorCode = keyof typeof STATUS;
@@ -29,7 +31,8 @@ export class PlanError extends Error {
 }
 
 type NewPlan = { household_id: string; budget_centavos: number; days: number; meals: MealName[] };
-export type PlanRequest = NewPlan | { swap_meal_id: string };
+type DishSwap = { swap_meal_id: string; dish_id: string; is_cut: boolean };
+export type PlanRequest = NewPlan | { swap_meal_id: string } | DishSwap;
 
 export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -40,7 +43,10 @@ const MAX_BUDGET = 999_999_999;
 export function readRequest(body: unknown): PlanRequest {
   if (isRecord(body)) {
     const { swap_meal_id, household_id, budget_centavos, days, meals } = body;
-    if (isUuid(swap_meal_id)) return { swap_meal_id };
+    if (isUuid(swap_meal_id) && body.dish_id === undefined) return { swap_meal_id };
+    if (isUuid(swap_meal_id) && typeof body.dish_id === 'string' && /^[a-z0-9-]{1,60}$/.test(body.dish_id) && typeof body.is_cut === 'boolean') {
+      return { swap_meal_id, dish_id: body.dish_id, is_cut: body.is_cut };
+    }
     if (
       swap_meal_id === undefined && isUuid(household_id) &&
       Number.isInteger(budget_centavos) && Number(budget_centavos) > 0 && Number(budget_centavos) <= MAX_BUDGET &&
@@ -55,7 +61,9 @@ export function readRequest(body: unknown): PlanRequest {
 
 /** Everything one request to Groq depends on. */
 export type Job = {
-  setup: { region: Region; people: number; appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[] };
+  setup: {
+    region: Region; people: number; appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[]; body_kg?: number | null;
+  };
   ingredients: (Ingredient & { unit: string })[];
   official: OfficialPrice[];
   household: HouseholdPrice[];
@@ -67,6 +75,8 @@ export type Job = {
   /** For a swap: the meals that stay, and the dish that goes. */
   kept: PlanMeal[];
   replaced: string | null;
+  /** The gym meal that the user picked. Null when it does not exist. */
+  dish?: Dish | null;
 };
 
 export type Plan = {
@@ -81,8 +91,8 @@ const pesos = (centavos: number) => `₱${(centavos / 100).toFixed(2)}`;
 const MAX_QTY = 100_000;
 
 /** The grocery rows to save, with where each price came from. */
-export const groceryList = (items: ReturnType<typeof planCost>['items'], priced: PricedIngredient[]): Plan['groceries'] => items.map((item) => {
-  const { label, date } = priced.find((i) => i.id === item.ingredient_id)!.price;
+export const groceryList = (items: ReturnType<typeof planCost>['items'], foods: SafeIngredient[]): Plan['groceries'] => items.map((item) => {
+  const { label, date } = foods.find((i) => i.id === item.ingredient_id)!.price!;
   return { ...item, price_label: label, price_date: date };
 });
 
@@ -112,6 +122,8 @@ export function foodsToOffer(allowed: PricedIngredient[], pantry: Amount[], rand
 function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: number, feedback: string) {
   const { people, appliances, diet, allergies } = job.setup;
   const units = new Map(job.ingredients.map((i) => [i.id, i.unit]));
+  // Groq plans what is eaten, so it reads what a price and a step give without bone, shell and peel.
+  const eaten = (qty: number, { edible_pct }: Ingredient) => Math.max(1, Math.round((qty * (edible_pct ?? 100)) / 100));
   const home = job.pantry.filter((p) => allowed.some((i) => i.id === p.ingredient_id));
   const text = [
     `Choose affordable home-style Filipino meals for ${people} ${people === 1 ? 'person' : 'people'}.`,
@@ -119,16 +131,16 @@ function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: numbe
     job.replaced !== null && `This replaces ${JSON.stringify(job.replaced)}. Choose a different dish.`,
     job.kept.length > 0 && `Already in the plan, do not repeat: ${JSON.stringify([...new Set(job.kept.map((m) => m.dish))])}.`,
     `The food for all of these meals together must cost at most ${pesos(left_centavos)}.`,
-    'Amounts are totals for everyone, uncooked, as whole numbers in the unit shown. A usual amount for one person in one meal is 80 g rice and 100 g meat, fish or vegetables.',
+    'Amounts are totals for everyone, uncooked, without bone, shell or peel, as whole numbers in the unit shown. A usual amount for one person in one meal is 80 g rice and 100 g meat, fish or vegetables.',
     'Food is bought in the steps shown, so a whole pack is paid for even if a little is used. Use packs in several meals.',
     'Use at most 5 ingredients in a meal. Only the IDs in the list exist: leave out anything else, also a seasoning such as pepper.',
     'Give each meal a short, real dish name that fits its ingredients.',
     `Cooking equipment: ${applianceNames(appliances)}.`,
     allergies.length > 0 && `Allergies: ${allergies.map(allergyName).join(', ')}. Never use these, and never write them in a dish name, not even as "no ${allergyName(allergies[0])}".`,
     diet && `Diet wish, for choosing food only: ${JSON.stringify(diet)}.`,
-    home.length > 0 && `Already at home and free: ${home.map((p) => `${p.ingredient_id} ${p.qty} ${units.get(p.ingredient_id)}`).join(', ')}.`,
+    home.length > 0 && `Already at home and free: ${home.map((p) => `${p.ingredient_id} ${eaten(p.qty, allowed.find((i) => i.id === p.ingredient_id)!)} ${units.get(p.ingredient_id)}`).join(', ')}.`,
     'Ingredients, as ID | price | sold in steps of:',
-    ...allowed.map(({ id, price }) => `${id} | ${pesos(price.price_centavos)} for ${price.price_qty} ${units.get(id)} | ${price.buy_step}`),
+    ...allowed.map((i) => `${i.id} | ${pesos(i.price.price_centavos)} for ${eaten(i.price.price_qty, i)} ${units.get(i.id)} | ${eaten(i.price.buy_step, i)}`),
     feedback,
   ].filter(Boolean).join('\n');
 
@@ -205,16 +217,36 @@ function readReply(text: string, job: Job, allowed: PricedIngredient[]) {
   return { meals, refused, problems };
 }
 
+/** Every food that the meals which stay may use. Throws when one of them no longer fits the setup. */
+export function foodsOfKept(meals: PlanMeal[], { ingredients, setup, official, household }: Pick<Job, 'ingredients' | 'setup' | 'official' | 'household'>) {
+  // A meal that stays may use food that was disliked later. It may not use food that became an allergy.
+  const foods = safeIngredients(ingredients, { ...setup, dislikes: [] }, official, household);
+  const priced = foods.filter(hasPrice);
+  const wrong = meals.some((m) => mealProblems([m], m.dish_id ? foods : priced, setup.allergies).length > 0 ||
+    textProblems(m.dishes?.steps ?? [], ingredients, { allergies: setup.allergies, dislikes: [] }).length > 0);
+  if (wrong) throw new PlanError('setup_changed');
+  return foods;
+}
+
+/** Puts a gym meal in the plan and adds the plan up again. Groq is not used. */
+export function chooseDish(job: Job, is_cut: boolean): Plan {
+  const { dish, setup, slots, kept, pantry, budget_centavos } = job;
+  if (!dish || (is_cut && !dish.cut_note)) throw new PlanError('invalid_input');
+  if (dishProblems(dish, is_cut, job.ingredients, setup).length) throw new PlanError('dish_blocked');
+  const foods = foodsOfKept(kept, job);
+  const meal = { ...slots[0], dish: dish.name, ingredients: dishMeal(dish, is_cut, setup.body_kg, setup.people), dish_id: dish.id, is_cut };
+  const { items, total_centavos } = planCost([...kept, meal], foods, pantry, budget_centavos);
+  return { meals: [meal], total_centavos, groceries: groceryList(items, foods) };
+}
+
 /** Asks Groq at most twice. A safe plan that costs too much is returned rather than nothing (US-5). */
 export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
   const { ingredients, setup, official, household, pantry, kept, budget_centavos } = job;
-  const allowed = allowedIngredients(ingredients, setup, official, household);
+  const allowed = safeIngredients(ingredients, setup, official, household).filter(hasPrice);
   if (!allowed.length) throw new PlanError('no_ingredients');
-  // A meal that stays may use food that was disliked later. It may not use food that became an allergy.
-  const priced = allowedIngredients(ingredients, { ...setup, dislikes: [] }, official, household);
-  if (mealProblems(kept, priced, setup.allergies).length) throw new PlanError('setup_changed');
+  const foods = foodsOfKept(kept, job);
   const offered = foodsToOffer(allowed, pantry);
-  const cost = (meals: PlanMeal[]) => planCost(meals, priced, pantry, budget_centavos);
+  const cost = (meals: PlanMeal[]) => planCost(meals, foods, pantry, budget_centavos);
 
   let first: Plan | undefined;
   let feedback = '';
@@ -240,7 +272,7 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
       continue;
     }
     const { items, total_centavos, over_by_centavos } = cost([...kept, ...good]);
-    const plan = { meals: good, total_centavos, groceries: groceryList(items, priced) };
+    const plan = { meals: good, total_centavos, groceries: groceryList(items, foods) };
     if (!over_by_centavos) return plan;
     first ??= plan;
     good = [];
@@ -298,8 +330,8 @@ export const askGroq = (key: string, signal: AbortSignal, send: typeof fetch = f
 export type Store = {
   householdOfMeal: (mealId: string) => Promise<string | null>;
   isMember: (householdId: string, userId: string) => Promise<boolean>;
-  /** Takes one of today's requests. Refuses while another one runs. */
-  start: (householdId: string) => Promise<string>;
+  /** Takes one of today's requests, except for a gym meal. Refuses while another one runs. */
+  start: (householdId: string, kind: 'plan' | 'dish') => Promise<string>;
   load: (householdId: string, request: PlanRequest) => Promise<Job>;
   /** Saves everything or nothing, and returns the plan's ID. */
   save: (requestId: string, plan: Plan, job: Job, request: PlanRequest) => Promise<string>;
@@ -310,10 +342,11 @@ export async function generatePlan(body: unknown, userId: string, store: Store, 
   const request = readRequest(body);
   const householdId = 'swap_meal_id' in request ? await store.householdOfMeal(request.swap_meal_id) : request.household_id;
   if (!householdId || !(await store.isMember(householdId, userId))) throw new PlanError('not_found');
-  const requestId = await store.start(householdId);
+  const requestId = await store.start(householdId, 'dish_id' in request ? 'dish' : 'plan');
   try {
     const job = await store.load(householdId, request);
-    return await store.save(requestId, await choosePlan(job, ask), job, request);
+    const plan = 'dish_id' in request ? chooseDish(job, request.is_cut) : await choosePlan(job, ask);
+    return await store.save(requestId, plan, job, request);
   } catch (e) {
     await store.finish(requestId);
     throw e;

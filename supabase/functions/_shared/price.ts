@@ -1,7 +1,7 @@
 // Saves a price the household paid and adds up the current plan again (API-3). Groq is not used.
 // The database is passed in, so Node can test every rule.
-import { allowedIngredients, mealProblems, planCost, type HouseholdPrice } from './budget.ts';
-import { groceryList, isRecord, isUuid, PlanError, type Job, type Plan, type PlanMeal } from './plan.ts';
+import { planCost, type HouseholdPrice } from './budget.ts';
+import { foodsOfKept, groceryList, isRecord, isUuid, PlanError, type Job, type Plan, type PlanMeal } from './plan.ts';
 
 type NewPrice = { household_id: string; ingredient_id: string; price_centavos: number; price_qty: number };
 type Costs = Pick<Plan, 'total_centavos' | 'groceries'>;
@@ -51,12 +51,11 @@ export async function savePrice(body: unknown, userId: string, store: PriceStore
     if (meals) {
       const older = household.filter((p) => p.ingredient_id !== price.ingredient_id || p.region !== price.region);
       // The meals stay as they are, so a new allergy or dislike must not stop a price from being saved.
-      const priced = allowedIngredients(ingredients, { ...setup, allergies: [], dislikes: [] }, official, [price, ...older]);
-      // After a move to another region, a food in the plan may have no price there.
-      if (mealProblems(meals, priced, []).length) throw new PlanError('setup_changed');
-      const { items, total_centavos } = planCost(meals, priced, pantry, 0);
+      // After a move to another region, a food in the plan may have no price there. That is refused.
+      const foods = foodsOfKept(meals, { ingredients, setup: { ...setup, allergies: [] }, official, household: [price, ...older] });
+      const { items, total_centavos } = planCost(meals, foods, pantry, 0);
       if (total_centavos > MAX_TOTAL) throw new PlanError('invalid_input', 'the total is too large');
-      costs = { total_centavos, groceries: groceryList(items, priced) };
+      costs = { total_centavos, groceries: groceryList(items, foods) };
     }
     await store.save(requestId, price, costs);
     return costs && costs.total_centavos;

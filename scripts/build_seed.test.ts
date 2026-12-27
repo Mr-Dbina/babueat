@@ -12,14 +12,14 @@ test('supabase/seed.sql is up to date with the price files', () => {
   assert.equal(read('supabase/seed.sql'), buildSeed());
 });
 
-test('139 ingredients have one official price each, and the other 117 have none', () => {
+test('139 ingredients have one official price each, and the other 121 have none', () => {
   const { ingredients, official_prices } = readCatalog();
   const priced = new Set(official_prices.map((p) => p.ingredient_id));
   assert.equal(official_prices.length, 139);
   assert.equal(priced.size, 139);
-  assert.equal(ingredients.length, 256);
-  assert.equal(new Set(ingredients.map((i) => i.id)).size, 256);
-  assert.equal(new Set(ingredients.map((i) => i.name.toLowerCase())).size, 256);
+  assert.equal(ingredients.length, 260);
+  assert.equal(new Set(ingredients.map((i) => i.id)).size, 260);
+  assert.equal(new Set(ingredients.map((i) => i.name.toLowerCase())).size, 260);
   // An official price needs the amount it is for. A loose food without one still knows its step.
   for (const i of ingredients) {
     if (priced.has(i.id)) assert.ok(i.price_qty, i.id);
@@ -46,6 +46,6 @@ test('money columns are integers and every table has row-level security', () => 
   assert.equal(money.length, 5);
   for (const [, column, type] of money) assert.equal(type, 'integer', column);
   const tables = [...migrations.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]);
-  assert.equal(tables.length, 11);
+  assert.equal(tables.length, 13);
   for (const table of tables) assert.ok(migrations.includes(`alter table public.${table} enable row level security;`), table);
 });

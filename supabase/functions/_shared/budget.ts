@@ -15,6 +15,8 @@ export type Ingredient = {
   price_qty: number | null;
   buy_step: number | null;
   allergens: string[];
+  /** How much of 100 g as bought is left without bone, shell or peel. Null when it is not known. */
+  edible_pct?: number | null;
 };
 export type OfficialPrice = {
   ingredient_id: string;
@@ -37,6 +39,8 @@ export type ChosenPrice = {
   date: string;
 };
 export type PricedIngredient = Ingredient & { price: ChosenPrice };
+/** Only a gym meal may use a food without a price. */
+export type SafeIngredient = Ingredient & { price: ChosenPrice | null };
 export type Amount = { ingredient_id: string; qty: number };
 export type Meal = { dish: string; ingredients: Amount[] };
 
@@ -127,21 +131,26 @@ export function choosePrice(
   return away ? fromOwn(away, `${OWN_PRICE}, ${away.region === 'PH' ? 'no location' : REGION_NAMES[away.region]}`) : null;
 }
 
-/** The only ingredients Groq may use: priced, safe and not disliked. */
-export function allowedIngredients(
+type Choice = [
   ingredients: Ingredient[],
   setup: { region: Region; allergies: string[]; dislikes: string[] },
   official: OfficialPrice[],
   household: HouseholdPrice[],
-): PricedIngredient[] {
+];
+
+/** Safe and not disliked, with a price when there is one. */
+export function safeIngredients(...[ingredients, setup, official, household]: Choice): SafeIngredient[] {
   assertKnownAllergies(setup.allergies);
   return ingredients.flatMap((ingredient) => {
     if (setup.dislikes.includes(ingredient.id)) return [];
     if (hasAllergen(ingredient, setup.allergies)) return [];
-    const price = choosePrice(ingredient, setup.region, official, household);
-    return price ? [{ ...ingredient, price }] : [];
+    return [{ ...ingredient, price: choosePrice(ingredient, setup.region, official, household) }];
   });
 }
+
+export const hasPrice = (i: SafeIngredient): i is PricedIngredient => i.price !== null;
+/** The only ingredients Groq may use: priced, safe and not disliked. */
+export const allowedIngredients = (...choice: Choice): PricedIngredient[] => safeIngredients(...choice).filter(hasPrice);
 
 // "Piña" and "pina" are the same word.
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’]/g, "'").toLowerCase();
@@ -168,7 +177,7 @@ export const hasAllergen = ({ id, name, allergens }: Pick<Ingredient, 'id' | 'na
   allergens.some((a) => allergies.includes(a)) || allergensInText(`${id.replaceAll('-', ' ')}, ${name}`, allergies).length > 0;
 
 /** Checks Groq's reply. An empty list means the meals are safe to cost and save. */
-export function mealProblems(meals: Meal[], allowed: PricedIngredient[], allergies: string[]): string[] {
+export function mealProblems(meals: Meal[], allowed: Ingredient[], allergies: string[]): string[] {
   const byId = new Map(allowed.map((i) => [i.id, i]));
   return meals.flatMap(({ dish, ingredients }) => {
     const problems = allergensInText(dish, allergies).map((a) => `${dish}: the name mentions ${allergyName(a)}`);
@@ -183,22 +192,33 @@ export function mealProblems(meals: Meal[], allowed: PricedIngredient[], allergi
   });
 }
 
-/** What must be bought and paid for the whole plan. Run mealProblems first. */
-export function planCost(meals: Meal[], allowed: PricedIngredient[], pantry: Amount[], budget_centavos: number) {
+/** The amount to buy for `qty` without bone, shell or peel. */
+export const boughtQty = (qty: number, { edible_pct }: Pick<Ingredient, 'edible_pct'>) => Math.ceil((qty * 100) / (edible_pct ?? 100));
+
+/** What must be bought and paid for the whole plan. Food without a price is in `unpriced`, not in the total. Run mealProblems first. */
+export function planCost(meals: Meal[], allowed: SafeIngredient[], pantry: Amount[], budget_centavos: number) {
   const byId = new Map(allowed.map((i) => [i.id, i]));
   const needed = new Map<string, number>();
   for (const { ingredient_id, qty } of meals.flatMap((m) => m.ingredients)) {
     needed.set(ingredient_id, (needed.get(ingredient_id) ?? 0) + qty);
   }
   const items = [];
-  for (const [ingredient_id, qty] of needed) {
-    const price = byId.get(ingredient_id)?.price;
-    if (!price) throw new Error(`No price for ${ingredient_id}`);
+  const unpriced: Amount[] = [];
+  for (const [ingredient_id, edible] of needed) {
+    const food = byId.get(ingredient_id);
+    if (!food) throw new Error(`No price for ${ingredient_id}`);
+    const { price } = food;
+    // Food at home is weighed as it was bought.
+    const qty = boughtQty(edible, food);
     const at_home = pantry.filter((p) => p.ingredient_id === ingredient_id).reduce((sum, p) => sum + p.qty, 0);
     if (qty <= at_home) continue;
+    if (!price) {
+      unpriced.push({ ingredient_id, qty: qty - at_home });
+      continue;
+    }
     const buy_qty = Math.ceil((qty - at_home) / price.buy_step) * price.buy_step;
     items.push({ ingredient_id, buy_qty, cost_centavos: Math.ceil((buy_qty * price.price_centavos) / price.price_qty) });
   }
   const total_centavos = items.reduce((sum, i) => sum + i.cost_centavos, 0);
-  return { items, total_centavos, over_by_centavos: Math.max(0, total_centavos - budget_centavos) };
+  return { items, unpriced, total_centavos, over_by_centavos: Math.max(0, total_centavos - budget_centavos) };
 }

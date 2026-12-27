@@ -5,7 +5,7 @@ import { problemText } from './messages.ts';
 import { formatPeso } from './money.ts';
 import { MEALS, type PlanDraft } from './plan-draft.ts';
 
-type PlanRequest = (PlanDraft & { household_id: string }) | { swap_meal_id: string };
+type PlanRequest = (PlanDraft & { household_id: string }) | { swap_meal_id: string } | { swap_meal_id: string; dish_id: string; is_cut: boolean };
 
 type Functions = SupabaseClient['functions'];
 
@@ -23,7 +23,7 @@ async function callServer<T>(functions: Functions, name: string, body: object, l
   throw new Error(problemText({ code: answer?.code }));
 }
 
-/** Makes a plan or swaps a meal on the server. */
+/** Makes a plan, swaps a meal or picks a gym meal on the server. */
 export const requestPlan = (functions: Functions, body: PlanRequest, wait?: number) =>
   callServer<{ plan_id: string }>(functions, 'generate-plan', body, 'timeout', wait);
 

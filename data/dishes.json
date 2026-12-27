@@ -1,0 +1,635 @@
+[
+  {
+    "id": "malunggay-omelette",
+    "name": "Whole-egg malunggay omelette",
+    "category": "breakfast",
+    "minutes": 15,
+    "steps": [
+      "Strip the malunggay leaves from the stems. Dice the tomato and slice the onion thinly.",
+      "Beat the eggs with a pinch of salt and pepper until no streaks remain.",
+      "Heat the oil in a non-stick pan on medium. Cook the onion for 2 minutes, then the tomato for 2 minutes until its juice dries up.",
+      "Stir in the malunggay for 1 minute, until bright green.",
+      "Pour in the eggs and lower the heat. Lift the edges so raw egg runs under, then cover for 3 to 4 minutes until the centre is fully set.",
+      "Fold and serve over the rice."
+    ],
+    "cut_note": "Drop the rice to 100 g cooked.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 719, "protein_g": 41, "carbs_g": 69, "fat_g": 30, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "egg-large", "qty": 5, "scaled_qty": [3, 4, 5, 6, 7]},
+      {"ingredient_id": "malunggay", "qty": 30},
+      {"ingredient_id": "tomato", "qty": 100},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "rice-regular", "qty": 71, "cut_qty": 36}
+    ]
+  },
+  {
+    "id": "tortang-talong-beef",
+    "name": "Tortang talong with beef",
+    "category": "breakfast",
+    "minutes": 35,
+    "steps": [
+      "Prick the eggplants. Grill over an open flame or under a broiler for 10 to 12 minutes, turning, until charred and soft.",
+      "Cool, peel off the skin and keep the stem on. Flatten each one with a fork.",
+      "Cook the garlic, onion and tomato in half the oil for 3 minutes. Add the beef and cook for 5 minutes until no pink remains. Drain and cool slightly.",
+      "Beat the eggs with salt and pepper, then stir in the beef mixture.",
+      "Dip each eggplant in the egg. Lay it in the pan with the remaining oil and spoon extra filling on top.",
+      "Fry on medium-low for 4 minutes a side until the egg is set through."
+    ],
+    "cut_note": "Serve with 100 g of cooked rice.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 753, "protein_g": 44, "carbs_g": 78, "fat_g": 29, "fiber_g": 8},
+    "ingredients": [
+      {"ingredient_id": "eggplant", "qty": 200},
+      {"ingredient_id": "beef-sirloin", "qty": 75, "scaled_qty": [25, 50, 75, 100, 125]},
+      {"ingredient_id": "egg-large", "qty": 3},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "tomato", "qty": 50},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "rice-regular", "qty": 71, "cut_qty": 36}
+    ]
+  },
+  {
+    "id": "tuna-egg-sinangag",
+    "name": "Tuna and egg sinangag",
+    "category": "breakfast",
+    "minutes": 12,
+    "steps": [
+      "Break up the cold rice with wet hands so there are no clumps.",
+      "Fry the minced garlic in the oil on low for 2 to 3 minutes until golden. Scoop out half for topping.",
+      "Turn the heat to high. Add the rice and stir-fry for 4 minutes until steaming hot throughout.",
+      "Push the rice aside, scramble the eggs in the gap until firm, then mix.",
+      "Fold in the tuna and cook for 1 minute until hot.",
+      "Top with the green onion, fried garlic and sliced tomato."
+    ],
+    "cut_note": "Use 150 g of cooked rice and 100 g of chopped cabbage.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 685, "protein_g": 44, "carbs_g": 80, "fat_g": 19, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "tuna-can", "qty": 90, "scaled_qty": [45, 70, 90, 110, 135]},
+      {"ingredient_id": "egg-large", "qty": 2},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53},
+      {"ingredient_id": "garlic", "qty": 15},
+      {"ingredient_id": "green-onion", "qty": 15},
+      {"ingredient_id": "tomato", "qty": 80},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "cabbage", "qty": 0, "cut_qty": 100}
+    ]
+  },
+  {
+    "id": "lean-tapsilog",
+    "name": "Lean tapsilog",
+    "category": "breakfast",
+    "minutes": 15,
+    "steps": [
+      "Slice the beef 3 mm thick across the grain. Partly freezing it for 30 minutes makes this easier.",
+      "Mix with the soy sauce, calamansi, half the garlic and black pepper. Marinate in the fridge for 1 to 12 hours.",
+      "Fry the remaining garlic in half the oil, add the rice and stir-fry for 3 minutes. Plate it.",
+      "Pat the beef dry. Sear in the remaining oil on high for 1 to 2 minutes a side until cooked through.",
+      "Fry the egg until the white and yolk are firm.",
+      "Serve with the sliced tomato and vinegar on the side."
+    ],
+    "cut_note": "Use 120 g of plain cooked rice instead of garlic rice.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 677, "protein_g": 43, "carbs_g": 71, "fat_g": 23, "fiber_g": 2},
+    "ingredients": [
+      {"ingredient_id": "beef-sirloin", "qty": 130, "scaled_qty": [80, 105, 130, 155, 180]},
+      {"ingredient_id": "egg-large", "qty": 1},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "calamansi", "qty": 15},
+      {"ingredient_id": "garlic", "qty": 10},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "rice-regular", "qty": 78, "cut_qty": 43},
+      {"ingredient_id": "tomato", "qty": 80}
+    ]
+  },
+  {
+    "id": "overnight-oats-yogurt",
+    "name": "Overnight oats with yogurt",
+    "category": "breakfast",
+    "minutes": 5,
+    "steps": [
+      "Stir the oats, yogurt and milk in a jar until no dry oats remain.",
+      "Swirl in the peanut butter.",
+      "Cover and chill for at least 6 hours.",
+      "Stir again and loosen with a splash of milk if it is too thick.",
+      "Slice the banana on top just before eating."
+    ],
+    "cut_note": "Use 45 g of oats and skip the peanut butter.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 700, "protein_g": 44, "carbs_g": 91, "fat_g": 20, "fiber_g": 10},
+    "ingredients": [
+      {"ingredient_id": "oats", "qty": 70, "cut_qty": 45},
+      {"ingredient_id": "greek-yogurt", "qty": 230, "scaled_qty": [120, 175, 230, 285, 340]},
+      {"ingredient_id": "fresh-milk", "qty": 200},
+      {"ingredient_id": "banana-lakatan", "qty": 100},
+      {"ingredient_id": "peanut-butter", "qty": 15, "cut_qty": 0}
+    ]
+  },
+  {
+    "id": "lean-chicken-adobo",
+    "name": "Lean chicken adobo",
+    "category": "chicken",
+    "minutes": 30,
+    "steps": [
+      "Cut the chicken into 4 cm pieces and pat dry.",
+      "Brown it in the oil on medium-high for 2 minutes a side. Remove.",
+      "Fry the crushed garlic in the same oil for 1 minute.",
+      "Return the chicken. Add the vinegar, soy sauce, bay leaf, peppercorns and 100 ml water. Do not stir until it boils, so the vinegar mellows.",
+      "Cover and simmer on low for 8 to 10 minutes, until the thickest piece reaches 74°C.",
+      "Take out the chicken and boil the sauce for 3 minutes until glossy. Wilt the pechay in it for 1 minute, then return the chicken."
+    ],
+    "cut_note": "Use 150 g of cooked rice and double the pechay.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 615, "protein_g": 43, "carbs_g": 78, "fat_g": 13, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "chicken-breast", "qty": 140, "scaled_qty": [90, 115, 140, 165, 190]},
+      {"ingredient_id": "vinegar", "qty": 30},
+      {"ingredient_id": "soy-sauce", "qty": 19},
+      {"ingredient_id": "garlic", "qty": 10},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "bay-leaf", "qty": 1},
+      {"ingredient_id": "black-pepper", "qty": 1},
+      {"ingredient_id": "pechay", "qty": 150, "cut_qty": 300},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53}
+    ]
+  },
+  {
+    "id": "chicken-tinola",
+    "name": "Chicken tinola",
+    "category": "chicken",
+    "minutes": 30,
+    "steps": [
+      "Slice the ginger into matchsticks. Cut the chicken into large chunks so it stays moist.",
+      "Cook the ginger, onion and garlic in the oil for 3 minutes until fragrant.",
+      "Add the chicken and a splash of patis. Stir for 2 minutes until the outside turns white.",
+      "Pour in the water and bring to a boil. Skim off the foam.",
+      "Simmer gently for 10 to 12 minutes until the chicken reaches 74°C.",
+      "Turn off the heat, stir in the malunggay and rest for 1 minute."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 614, "protein_g": 44, "carbs_g": 84, "fat_g": 10, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "chicken-breast", "qty": 145, "scaled_qty": [95, 120, 145, 170, 195]},
+      {"ingredient_id": "malunggay", "qty": 40},
+      {"ingredient_id": "ginger", "qty": 15},
+      {"ingredient_id": "onion-red", "qty": 60},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "patis", "qty": 5},
+      {"ingredient_id": "rice-regular", "qty": 89}
+    ]
+  },
+  {
+    "id": "chicken-inasal",
+    "name": "Chicken inasal",
+    "category": "chicken",
+    "minutes": 25,
+    "steps": [
+      "Butterfly the chicken to an even 1.5 cm thickness.",
+      "Mix the calamansi, vinegar, grated ginger, garlic, bruised lemongrass, salt and pepper. Marinate the chicken in the fridge for 1 to 4 hours, no longer, because the acid turns it mushy.",
+      "Warm the oil with the annatto on low for 1 minute, then take it off the heat.",
+      "Heat a grill or grill pan to medium-high. Discard the marinade.",
+      "Grill for 5 to 6 minutes a side, brushing with the annatto oil, until 74°C inside.",
+      "Rest for 3 minutes, slice, and serve with the tomato and rice."
+    ],
+    "cut_note": "Use 150 g of cooked rice and add a cucumber salad with vinegar.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 613, "protein_g": 43, "carbs_g": 81, "fat_g": 11, "fiber_g": 2},
+    "ingredients": [
+      {"ingredient_id": "chicken-breast", "qty": 155, "scaled_qty": [105, 130, 155, 180, 205]},
+      {"ingredient_id": "calamansi", "qty": 30},
+      {"ingredient_id": "vinegar", "qty": 20, "cut_qty": 35},
+      {"ingredient_id": "ginger", "qty": 10},
+      {"ingredient_id": "garlic", "qty": 10},
+      {"ingredient_id": "lemongrass", "qty": 10},
+      {"ingredient_id": "oil-palm", "qty": 7},
+      {"ingredient_id": "annatto", "qty": 1},
+      {"ingredient_id": "tomato", "qty": 80},
+      {"ingredient_id": "cucumber", "qty": 0, "cut_qty": 100},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53}
+    ]
+  },
+  {
+    "id": "chicken-kamote-curry",
+    "name": "Chicken and kamote curry",
+    "category": "chicken",
+    "minutes": 35,
+    "steps": [
+      "Cut the kamote and carrot into 2 cm cubes and the chicken into 3 cm cubes.",
+      "Cook the onion, ginger and garlic in the oil for 3 minutes. Add the curry powder and stir for 30 seconds.",
+      "Add the chicken and stir for 2 minutes until coated.",
+      "Add the kamote, carrot and 250 ml water. Cover and simmer for 12 to 15 minutes until the kamote is tender and the chicken is 74°C.",
+      "Stir in the coconut milk and warm for 2 minutes without boiling.",
+      "Mash a few kamote cubes to thicken, then serve with the rice."
+    ],
+    "cut_note": "Use 30 ml of coconut milk and skip the rice.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 721, "protein_g": 44, "carbs_g": 86, "fat_g": 23, "fiber_g": 11},
+    "ingredients": [
+      {"ingredient_id": "chicken-breast", "qty": 155, "scaled_qty": [105, 130, 155, 180, 205]},
+      {"ingredient_id": "kamote", "qty": 200},
+      {"ingredient_id": "carrot", "qty": 60},
+      {"ingredient_id": "coconut-milk", "qty": 59, "cut_qty": 30},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "ginger", "qty": 8},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 4},
+      {"ingredient_id": "curry-powder", "qty": 4},
+      {"ingredient_id": "rice-regular", "qty": 36, "cut_qty": 0}
+    ]
+  },
+  {
+    "id": "chicken-arroz-caldo",
+    "name": "Chicken arroz caldo",
+    "category": "chicken",
+    "minutes": 45,
+    "steps": [
+      "Boil the egg for 10 to 12 minutes. Cool and peel.",
+      "Fry the garlic in the oil until golden and set half aside. Add the ginger and onion and cook for 3 minutes.",
+      "Add the rice and stir for 1 minute until coated.",
+      "Add the water and whole chicken breast. Simmer for 15 minutes until the chicken reaches 74°C, then remove and shred it.",
+      "Keep simmering the rice for 15 to 20 minutes, stirring often, until thick.",
+      "Return the chicken and heat through. Season, then top with the egg, garlic, green onion and calamansi."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 596, "protein_g": 43, "carbs_g": 72, "fat_g": 14, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "chicken-breast", "qty": 130, "scaled_qty": [85, 105, 130, 155, 175]},
+      {"ingredient_id": "rice-regular", "qty": 75},
+      {"ingredient_id": "egg-large", "qty": 1},
+      {"ingredient_id": "ginger", "qty": 15},
+      {"ingredient_id": "garlic", "qty": 10},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "green-onion", "qty": 10},
+      {"ingredient_id": "patis", "qty": 5}
+    ]
+  },
+  {
+    "id": "beef-bistek",
+    "name": "Beef bistek",
+    "category": "beef-pork",
+    "minutes": 20,
+    "steps": [
+      "Slice the beef 4 mm thick across the grain. Pound lightly if it is tough.",
+      "Marinate with the soy sauce, calamansi, garlic and pepper in the fridge for 30 minutes to 2 hours.",
+      "Cook the onion rings in 2 g of the oil for 2 minutes so they stay crisp. Set aside.",
+      "Drain the beef and save the marinade. Sear in the remaining oil on high, in one layer, for 1 to 2 minutes a side until cooked through.",
+      "Pour in the marinade and 60 ml water. Boil for at least 3 minutes, because it held raw meat.",
+      "Top with the onions and serve with the rice."
+    ],
+    "cut_note": "Use 150 g of cooked rice and add 150 g of steamed pechay.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 698, "protein_g": 43, "carbs_g": 84, "fat_g": 20, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "beef-sirloin", "qty": 150, "scaled_qty": [100, 125, 150, 175, 200]},
+      {"ingredient_id": "onion-red", "qty": 100},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "calamansi", "qty": 20},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53},
+      {"ingredient_id": "pechay", "qty": 0, "cut_qty": 150}
+    ]
+  },
+  {
+    "id": "lean-beef-giniling",
+    "name": "Lean beef giniling",
+    "category": "beef-pork",
+    "minutes": 30,
+    "steps": [
+      "Dice the potato and carrot into 1 cm cubes so they cook quickly.",
+      "Cook the onion and garlic in the oil for 2 minutes.",
+      "Add the beef and break it up. Cook for 6 to 7 minutes until browned and 71°C.",
+      "Add the tomato sauce, 150 ml water and a bay leaf.",
+      "Stir in the potato and carrot. Cover and simmer for 12 minutes until tender.",
+      "Uncover for 3 minutes to thicken. Season and serve with the rice."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 712, "protein_g": 44, "carbs_g": 93, "fat_g": 18, "fiber_g": 8},
+    "ingredients": [
+      {"ingredient_id": "beef-sirloin", "qty": 150, "scaled_qty": [100, 125, 150, 175, 200]},
+      {"ingredient_id": "potato", "qty": 150},
+      {"ingredient_id": "carrot", "qty": 60},
+      {"ingredient_id": "tomato-sauce", "qty": 120},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 7},
+      {"ingredient_id": "rice-regular", "qty": 61}
+    ]
+  },
+  {
+    "id": "pork-togue-stir-fry",
+    "name": "Pork and togue stir-fry",
+    "category": "beef-pork",
+    "minutes": 20,
+    "steps": [
+      "Slice the pork into 5 mm strips. Toss with 1 tsp of the soy sauce and some pepper.",
+      "Cut the carrot into matchsticks. Rinse and drain the togue well, or the stir-fry turns watery.",
+      "Heat half the oil on high. Stir-fry the pork for 3 to 4 minutes until cooked through. Remove and rest for 3 minutes.",
+      "Add the remaining oil, garlic, ginger and carrot. Cook for 2 minutes.",
+      "Add the togue and cook for 2 to 3 minutes until steaming hot throughout.",
+      "Return the pork with the remaining soy sauce, toss for 30 seconds and serve."
+    ],
+    "cut_note": "Use 150 g of cooked rice and double the togue.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 644, "protein_g": 44, "carbs_g": 89, "fat_g": 13, "fiber_g": 6},
+    "ingredients": [
+      {"ingredient_id": "pork-loin", "qty": 145, "scaled_qty": [95, 120, 145, 170, 195]},
+      {"ingredient_id": "togue", "qty": 150, "cut_qty": 300},
+      {"ingredient_id": "carrot", "qty": 60},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "ginger", "qty": 5},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53}
+    ]
+  },
+  {
+    "id": "lean-pork-sinigang",
+    "name": "Lean pork sinigang",
+    "category": "beef-pork",
+    "minutes": 35,
+    "steps": [
+      "Cut the pork into 3 cm cubes. Quarter the tomato and onion.",
+      "Boil the water with the onion and tomato for 8 minutes, then crush the tomato into the broth.",
+      "Add the pork and simmer gently for 10 to 12 minutes. Tenderloin dries out if boiled hard.",
+      "Add the eggplant and cook for 5 minutes.",
+      "Stir in the tamarind a little at a time, tasting as you go.",
+      "Add the kangkong stems for 1 minute, then the leaves for 30 seconds."
+    ],
+    "cut_note": "Drop the rice to 150 g cooked.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 571, "protein_g": 44, "carbs_g": 87, "fat_g": 5, "fiber_g": 8},
+    "ingredients": [
+      {"ingredient_id": "pork-loin", "qty": 155, "scaled_qty": [105, 130, 155, 180, 205]},
+      {"ingredient_id": "kangkong", "qty": 100},
+      {"ingredient_id": "eggplant", "qty": 80},
+      {"ingredient_id": "tomato", "qty": 100},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "tamarind", "qty": 10},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53}
+    ]
+  },
+  {
+    "id": "lean-pork-menudo",
+    "name": "Lean pork menudo",
+    "category": "beef-pork",
+    "minutes": 35,
+    "steps": [
+      "Cut the pork, potato and carrot into 1.5 cm cubes.",
+      "Brown the potato and carrot in half the oil for 4 minutes. Remove.",
+      "Brown the pork in the remaining oil for 3 minutes. Add the onion and garlic for 2 minutes.",
+      "Add the tomato sauce, bay leaf and 150 ml water. Simmer for 8 minutes.",
+      "Return the potato and carrot. Cover and simmer for 10 minutes until tender.",
+      "Season and rest off the heat for 5 minutes."
+    ],
+    "cut_note": "Use 100 g of cooked rice and 100 g of potato.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 666, "protein_g": 43, "carbs_g": 95, "fat_g": 13, "fiber_g": 9},
+    "ingredients": [
+      {"ingredient_id": "pork-loin", "qty": 155, "scaled_qty": [105, 130, 155, 180, 205]},
+      {"ingredient_id": "potato", "qty": 150, "cut_qty": 100},
+      {"ingredient_id": "carrot", "qty": 60},
+      {"ingredient_id": "tomato-sauce", "qty": 150},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "bay-leaf", "qty": 1},
+      {"ingredient_id": "rice-regular", "qty": 61, "cut_qty": 36}
+    ]
+  },
+  {
+    "id": "salmon-kangkong-kamote",
+    "name": "Salmon, kangkong and kamote",
+    "category": "fish-seafood",
+    "minutes": 30,
+    "steps": [
+      "Boil the kamote in 4 cm chunks for 15 to 20 minutes until a fork slides in.",
+      "In another pot, simmer the onion, tomato and ginger in 500 ml water for 8 minutes.",
+      "Season the broth with tamarind or calamansi and a little patis.",
+      "Lower in the salmon and simmer gently for 6 to 8 minutes, until it flakes and reaches 63°C.",
+      "Add the kangkong for the last minute.",
+      "Serve with the kamote on the side."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 623, "protein_g": 42, "carbs_g": 64, "fat_g": 23, "fiber_g": 12},
+    "ingredients": [
+      {"ingredient_id": "salmon", "qty": 165, "scaled_qty": [115, 140, 165, 190, 215]},
+      {"ingredient_id": "kangkong", "qty": 100},
+      {"ingredient_id": "tomato", "qty": 100},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "ginger", "qty": 10},
+      {"ingredient_id": "kamote", "qty": 250},
+      {"ingredient_id": "calamansi", "qty": 10}
+    ]
+  },
+  {
+    "id": "grilled-bangus",
+    "name": "Grilled bangus",
+    "category": "fish-seafood",
+    "minutes": 25,
+    "steps": [
+      "Pat the fish dry. Season with salt, pepper and half the calamansi for 10 minutes.",
+      "Dice the tomato and onion and mix them.",
+      "Spoon half the mixture onto the flesh side, then fold the fish or wrap it in foil.",
+      "Brush with the oil. Grill on medium for 7 to 8 minutes a side until it flakes and reaches 63°C.",
+      "Mix the remaining tomato, onion and calamansi as a fresh side.",
+      "Serve with the rice."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 663, "protein_g": 43, "carbs_g": 80, "fat_g": 17, "fiber_g": 3},
+    "ingredients": [
+      {"ingredient_id": "bangus", "qty": 170, "scaled_qty": [115, 145, 170, 195, 225]},
+      {"ingredient_id": "tomato", "qty": 120},
+      {"ingredient_id": "onion-red", "qty": 40},
+      {"ingredient_id": "calamansi", "qty": 20},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "rice-regular", "qty": 89}
+    ]
+  },
+  {
+    "id": "ginger-steamed-tilapia",
+    "name": "Ginger steamed tilapia",
+    "category": "fish-seafood",
+    "minutes": 20,
+    "steps": [
+      "Lay half the ginger strips on a heatproof plate with the fish on top.",
+      "Steam over boiling water for 8 to 10 minutes until it flakes and reaches 63°C.",
+      "Add the pechay to the steamer for the last 2 minutes.",
+      "Pour off the liquid from the plate.",
+      "Top the fish with the green onion and remaining ginger, then the soy sauce.",
+      "Heat the oil until it shimmers and pour it over the ginger. Stand back, as it spits."
+    ],
+    "cut_note": "Use half the oil and 150 g of cooked rice.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 606, "protein_g": 44, "carbs_g": 81, "fat_g": 12, "fiber_g": 4},
+    "ingredients": [
+      {"ingredient_id": "tilapia", "qty": 160, "scaled_qty": [105, 135, 160, 185, 215]},
+      {"ingredient_id": "ginger", "qty": 20},
+      {"ingredient_id": "green-onion", "qty": 20},
+      {"ingredient_id": "pechay", "qty": 200},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "oil-palm", "qty": 9, "cut_qty": 4},
+      {"ingredient_id": "rice-regular", "qty": 89, "cut_qty": 53}
+    ]
+  },
+  {
+    "id": "shrimp-kalabasa-gata",
+    "name": "Shrimp and kalabasa in gata",
+    "category": "fish-seafood",
+    "minutes": 25,
+    "steps": [
+      "Peel and devein the shrimp. Cut the kalabasa into 2 cm cubes.",
+      "Sear the shrimp in the oil for 1 minute a side. Remove while still slightly underdone.",
+      "Cook the garlic and onion in the same pan for 2 minutes.",
+      "Add the kalabasa and 200 ml water. Cover and simmer for 8 to 10 minutes until soft.",
+      "Stir in the coconut milk and warm for 2 minutes.",
+      "Return the shrimp and simmer for 2 minutes until firm and opaque throughout."
+    ],
+    "cut_note": "Use 30 ml of coconut milk and 120 g of cooked rice.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 711, "protein_g": 44, "carbs_g": 92, "fat_g": 21, "fiber_g": 5},
+    "ingredients": [
+      {"ingredient_id": "shrimp", "qty": 165, "scaled_qty": [110, 135, 165, 195, 220]},
+      {"ingredient_id": "squash", "qty": 250},
+      {"ingredient_id": "coconut-milk", "qty": 59, "cut_qty": 30},
+      {"ingredient_id": "garlic", "qty": 12},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "rice-regular", "qty": 78, "cut_qty": 43}
+    ]
+  },
+  {
+    "id": "tuna-pancit-bihon",
+    "name": "Tuna pancit bihon",
+    "category": "fish-seafood",
+    "minutes": 25,
+    "steps": [
+      "Soak the bihon in room-temperature water for 10 minutes. Drain.",
+      "Cook the garlic and onion in the oil for 2 minutes.",
+      "Add the carrot and cabbage and stir-fry for 2 minutes. Remove half for topping.",
+      "Add 250 ml water and the soy sauce, then bring to a boil.",
+      "Add the bihon and toss for 3 to 4 minutes until the liquid is absorbed.",
+      "Fold in the tuna until hot. Top with the saved vegetables and calamansi."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 602, "protein_g": 42, "carbs_g": 84, "fat_g": 10, "fiber_g": 7},
+    "ingredients": [
+      {"ingredient_id": "tuna-can", "qty": 130, "scaled_qty": [90, 110, 130, 150, 170]},
+      {"ingredient_id": "bihon", "qty": 80},
+      {"ingredient_id": "carrot", "qty": 60},
+      {"ingredient_id": "cabbage", "qty": 100},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "garlic", "qty": 8},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "oil-palm", "qty": 9},
+      {"ingredient_id": "calamansi", "qty": 10}
+    ]
+  },
+  {
+    "id": "monggo-tokwa-bowl",
+    "name": "Monggo and tokwa bowl",
+    "category": "plant-based",
+    "minutes": 60,
+    "steps": [
+      "Rinse the monggo. Soak for 2 hours if you have time, which shortens cooking.",
+      "Boil in 600 ml water for 35 to 45 minutes until the beans split and turn creamy.",
+      "Press the tokwa dry with a towel, cube it, and brown it in the oil for 6 minutes. Set aside.",
+      "Cook the garlic, onion and tomato in the same pan for 4 minutes.",
+      "Add the monggo with its liquid. Simmer for 5 minutes and season.",
+      "Stir in the spinach until wilted, then top with the tokwa."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 696, "protein_g": 43, "carbs_g": 96, "fat_g": 18, "fiber_g": 17},
+    "ingredients": [
+      {"ingredient_id": "mungbean", "qty": 60},
+      {"ingredient_id": "tofu", "qty": 130, "scaled_qty": [60, 95, 130, 165, 200]},
+      {"ingredient_id": "spinach", "qty": 80},
+      {"ingredient_id": "tomato", "qty": 80},
+      {"ingredient_id": "onion-red", "qty": 50},
+      {"ingredient_id": "garlic", "qty": 6},
+      {"ingredient_id": "oil-palm", "qty": 5},
+      {"ingredient_id": "rice-regular", "qty": 53}
+    ]
+  },
+  {
+    "id": "adobong-kangkong-tokwa",
+    "name": "Adobong kangkong with tokwa",
+    "category": "plant-based",
+    "minutes": 25,
+    "steps": [
+      "Press the tokwa for 10 minutes, then cut into 2 cm cubes.",
+      "Brown it in the oil in a non-stick pan for 8 minutes, turning, until crisp. Remove.",
+      "Separate the kangkong stems and leaves and cut them into 5 cm lengths.",
+      "Fry the garlic and onion for 2 minutes. Add the vinegar, soy sauce and 60 ml water, then boil for 1 minute.",
+      "Cook the stems for 2 minutes and the leaves for 1 minute.",
+      "Toss the tokwa back in and serve with the rice."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 623, "protein_g": 44, "carbs_g": 67, "fat_g": 22, "fiber_g": 10},
+    "ingredients": [
+      {"ingredient_id": "tofu", "qty": 200, "scaled_qty": [130, 165, 200, 235, 270]},
+      {"ingredient_id": "kangkong", "qty": 200},
+      {"ingredient_id": "garlic", "qty": 12},
+      {"ingredient_id": "onion-red", "qty": 30},
+      {"ingredient_id": "soy-sauce", "qty": 14},
+      {"ingredient_id": "vinegar", "qty": 15},
+      {"ingredient_id": "oil-palm", "qty": 4},
+      {"ingredient_id": "rice-regular", "qty": 61}
+    ]
+  },
+  {
+    "id": "milk-oat-banana-shake",
+    "name": "Milk, oat and banana shake",
+    "category": "shake-night",
+    "minutes": 5,
+    "steps": [
+      "Blend the dry oats for 20 seconds into a powder, which stops the shake being gritty.",
+      "Add the milk, yogurt and banana. Blend for 45 seconds.",
+      "Add ice and blend again.",
+      "Drink within 2 hours of training."
+    ],
+    "cut_note": "Use skim milk and 30 g of oats.",
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 728, "protein_g": 41, "carbs_g": 97, "fat_g": 21, "fiber_g": 9},
+    "ingredients": [
+      {"ingredient_id": "fresh-milk", "qty": 500, "cut_qty": 0},
+      {"ingredient_id": "skim-milk", "qty": 0, "cut_qty": 500},
+      {"ingredient_id": "greek-yogurt", "qty": 150, "scaled_qty": [50, 100, 150, 200, 250]},
+      {"ingredient_id": "oats", "qty": 60, "cut_qty": 30},
+      {"ingredient_id": "banana-lakatan", "qty": 120}
+    ]
+  },
+  {
+    "id": "greek-yogurt-night-bowl",
+    "name": "Greek yogurt night bowl",
+    "category": "shake-night",
+    "minutes": 3,
+    "steps": [
+      "Spoon the yogurt into a bowl.",
+      "Slice the banana on top.",
+      "Crush the peanuts and scatter them over.",
+      "Eat 30 to 60 minutes before sleep."
+    ],
+    "cut_note": null,
+    "source": "Bodybuilding meals backed by research (PDF)",
+    "pdf_80kg": {"kcal": 369, "protein_g": 39, "carbs_g": 37, "fat_g": 9, "fiber_g": 4},
+    "ingredients": [
+      {"ingredient_id": "greek-yogurt", "qty": 330, "scaled_qty": [235, 285, 330, 375, 425]},
+      {"ingredient_id": "banana-lakatan", "qty": 100},
+      {"ingredient_id": "peanut", "qty": 15}
+    ]
+  }
+]

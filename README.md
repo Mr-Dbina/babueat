@@ -73,15 +73,20 @@ supabase db push --remote
 supabase functions deploy generate-plan get-recipe save-price
 ```
 
+After a change to a food, a macro or a gym meal in `data/`, run `node scripts/build_seed.ts`, then `node --env-file=.env.local scripts/load_catalog.ts`. The second one updates the live project and never writes a price.
+
 ## Files
 
 | Path | Purpose |
 |---|---|
 | `data/ingredients.csv` | Each ingredient, how it is sold, its allergens, and its row in the PDF |
+| `data/nutrition.csv` | Calories, macros and edible share of each food, with the USDA or label record they come from. `note` says how an estimate was made |
+| `data/dishes.json` | The 24 gym meals. `pdf_80kg` is only for the tests |
 | `data/prices/sources.csv` | The reports in use |
 | `data/prices/raw/` | Everything read from each PDF |
 | `data/prices/official_prices.csv` | The prices the app will use |
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
+| `supabase/functions/_shared/dish.ts` | Amounts of a gym meal for a body weight, and its allergy check |
 | `supabase/functions/_shared/plan.ts` | The question to Groq, and every check on its answer |
 | `supabase/functions/_shared/recipe.ts` | The recipe question to Groq, and the allergy check on every opening |
 | `supabase/functions/_shared/price.ts` | Saves a price the user paid and adds up the plan again |

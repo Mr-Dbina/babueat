@@ -5,16 +5,18 @@ import { db, finishRequest, groq, isMember, must, serve, startRequest } from '..
 
 const store: RecipeStore = {
   async load(id) {
-    const [meal] = must(await db.from('plan_meals').select('household_id, dish, servings, ingredients, steps, plans!inner(status)')
+    const [meal] = must(await db.from('plan_meals').select('household_id, dish, servings, ingredients, steps, dishes(steps), plans!inner(status)')
       .eq('id', id).eq('plans.status', 'current'));
     if (!meal) return null;
     const { household_id, dish, servings, steps } = meal;
     const ingredients = meal.ingredients as Amount[];
+    const dish_steps = (meal.dishes as unknown as { steps: string[] } | null)?.steps ?? null;
+    const catalog = db.from('ingredients').select('id, name, unit, allergens');
     const [foods, setup] = await Promise.all([
-      db.from('ingredients').select('id, name, unit, allergens').in('id', ingredients.map((i) => i.ingredient_id)),
+      dish_steps ? catalog.is('household_id', null) : catalog.in('id', ingredients.map((i) => i.ingredient_id)),
       db.from('households').select('appliances, allergies').eq('id', household_id).single(),
     ]);
-    return { household_id, dish, servings, ingredients, steps, foods: must(foods), ...must(setup) };
+    return { household_id, dish, servings, ingredients, steps, dish_steps, foods: must(foods), ...must(setup) };
   },
   isMember,
   start: startRequest('recipe'),

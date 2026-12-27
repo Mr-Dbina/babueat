@@ -23,7 +23,7 @@ import { formatPeso } from '@/utils/money';
 import { budgetLine } from '@/utils/plan';
 import { formatQty } from '@/utils/plan-draft';
 import { supabase } from '@/utils/supabase';
-import { choosePrice, OWN_PRICE, type Region } from '../../supabase/functions/_shared/budget.ts';
+import { choosePrice, OWN_PRICE, planCost, type Region } from '../../supabase/functions/_shared/budget.ts';
 
 const TICK_WAIT = 10_000;
 
@@ -41,10 +41,16 @@ async function loadList(householdId: string) {
   ]);
   if (plan.error) throw new Error(problemText(plan.error));
   if (own.error) throw new Error(problemText(own.error));
-  if (!plan.data) return { plan: null, items: [] as GroceryItem[], own: own.data };
-  const items = await supabase.from('grocery_items').select('ingredient_id, buy_qty, cost_centavos, price_label, price_date, ticked').eq('plan_id', plan.data.id);
+  if (!plan.data) return { plan: null, items: [] as GroceryItem[], own: own.data, meals: [], pantry: [] };
+  const [items, meals, pantry] = await Promise.all([
+    supabase.from('grocery_items').select('ingredient_id, buy_qty, cost_centavos, price_label, price_date, ticked').eq('plan_id', plan.data.id),
+    supabase.from('plan_meals').select('dish, ingredients').eq('plan_id', plan.data.id),
+    supabase.from('pantry_items').select('ingredient_id, qty').eq('household_id', householdId),
+  ]);
   if (items.error) throw new Error(problemText(items.error));
-  return { plan: plan.data, items: items.data, own: own.data };
+  if (meals.error) throw new Error(problemText(meals.error));
+  if (pantry.error) throw new Error(problemText(pantry.error));
+  return { plan: plan.data, items: items.data, own: own.data, meals: meals.data, pantry: pantry.data };
 }
 
 /** Throws the text to show when the tick was not saved. */
@@ -95,9 +101,15 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
   const items = withPending(list.data.items, pending);
   const groups = groupGroceries(items, foods);
   const priceOf = (food: Food) => choosePrice(food, region, official, own);
+  // A gym meal may use food without a price. It is not in the saved list, so it is worked out here.
+  const withPrices = foods.map((f) => ({ ...f, price: priceOf(f) }));
+  const known = list.data.meals.map((m) => ({ ...m, ingredients: m.ingredients.filter((i) => foods.some((f) => f.id === i.ingredient_id)) }));
+  const noPrice = planCost(known, withPrices, list.data.pantry, 0).unpriced
+    .flatMap(({ ingredient_id, qty }) => foods.filter((f) => f.id === ingredient_id).map((food) => ({ food, qty })));
   // Own foods and foods that no report covers. Those with a price are shown, and the rest are in the search.
   const unofficial = foods.filter((f) => !official.some((o) => o.ingredient_id === f.id));
-  const listed = unofficial.filter((f) => (f.household_id !== null || priceOf(f)) && !items.some((i) => i.ingredient_id === f.id));
+  const listed = unofficial.filter((f) => (f.household_id !== null || priceOf(f)) &&
+    !items.some((i) => i.ingredient_id === f.id) && !noPrice.some((n) => n.food.id === f.id));
   const unpriced = unofficial.filter((f) => !priceOf(f));
 
   async function tick(planId: string, id: string, ticked: boolean) {
@@ -134,8 +146,9 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
             <Txt color={colors.mute}>
               {budgetLine(plan.total_centavos, plan.budget_centavos).text} from a budget of {formatPeso(plan.budget_centavos)}
             </Txt>
+            {noPrice.length > 0 && <Txt weight="bold" color={colors.danger}>Not in this total: {noPrice.length} {noPrice.length === 1 ? 'food' : 'foods'} without a price.</Txt>}
             <Txt weight="bold" color={colors.deep}>
-              {items.length ? `${items.filter((i) => i.ticked).length} of ${items.length} bought` : 'Nothing to buy. You have everything at home.'}
+              {items.length || noPrice.length ? `${items.filter((i) => i.ticked).length} of ${items.length} bought` : 'Nothing to buy. You have everything at home.'}
             </Txt>
           </View>
         ) : (
@@ -185,6 +198,28 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
             </View>
           </View>
         ))}
+        {plan && noPrice.length > 0 && (
+          <View style={styles.card}>
+            <Txt weight="black" size={20} accessibilityRole="header">Also buy, price not known</Txt>
+            <Txt color={colors.mute}>A gym meal uses these. Add the price you paid to count them in the total.</Txt>
+            <View>
+              {noPrice.map(({ food, qty }) => (
+                <Press
+                  key={food.id}
+                  onPress={() => showPrice(food)}
+                  accessibilityLabel={`${food.name}, ${formatQty(qty, food.unit)}: add a price`}
+                  style={[styles.row, styles.unpriced]}
+                >
+                  <View style={styles.grow}>
+                    <Txt weight="bold">{food.name}</Txt>
+                    <Txt size={14} color={colors.mute}>{formatQty(qty, food.unit)}</Txt>
+                  </View>
+                  <Txt size={14} color={colors.deep} weight="bold" style={styles.link}>Add a price</Txt>
+                </Press>
+              ))}
+            </View>
+          </View>
+        )}
         <View style={styles.card}>
           <Txt weight="black" size={20} accessibilityRole="header">Foods without an official price</Txt>
           <Txt color={colors.mute}>New plans use these only after you add the price you paid.</Txt>

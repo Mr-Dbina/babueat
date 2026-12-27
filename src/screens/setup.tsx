@@ -10,6 +10,7 @@ import { Field } from '@/components/field';
 import { RegionCard } from '@/components/region-card';
 import { Select } from '@/components/select';
 import { Sheet } from '@/components/sheet';
+import { TargetCard } from '@/components/target-card';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
 import { HOUSEHOLD_COLUMNS, useAccount, type Household } from '@/hooks/use-account';
@@ -188,10 +189,16 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
           <Txt weight="bold">Diet (optional)</Txt>
           <Field label="Such as: no pork, less salt" accessibilityLabel="Diet, optional. Such as: no pork, less salt" value={form.diet} onChangeText={(diet) => change({ diet })} error={problems.diet} editable={!busy} />
         </View>
+        <TargetCard
+          value={form.targets}
+          problems={problems.targets}
+          editable={!busy}
+          onChange={(part) => setForm((now) => ({ ...now, targets: { ...now.targets, ...part } }))}
+        />
         <View style={styles.heading}>
           {(incomplete || !!error) && (
             <Txt weight="bold" color={colors.danger} accessibilityLiveRegion="polite" style={styles.center}>
-              {incomplete ? 'Some answers are missing or too long. Check the red notes above.' : error}
+              {incomplete ? 'Some answers are missing or not right. Check the red notes above.' : error}
             </Txt>
           )}
           <Button label="Save setup" busyLabel="Saving…" busy={busy === 'save'} disabled={!!busy} onPress={save} />

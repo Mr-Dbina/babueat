@@ -9,7 +9,7 @@ import { supabase } from '@/utils/supabase';
 
 /** The private record of one account: its setup, and the owner of its plan and prices. */
 export type Household = Database['public']['Tables']['households']['Row'];
-export const HOUSEHOLD_COLUMNS = 'id, region, people, appliances, diet, allergies, dislikes';
+export const HOUSEHOLD_COLUMNS = 'id, region, people, appliances, diet, allergies, dislikes, goal, body_kg, target_kcal, target_protein_g, target_carbs_g, target_fat_g';
 type Loaded = { userId: string; active: Household };
 
 type Account = {

@@ -24,7 +24,7 @@ export async function isMember(household_id: string, user_id: string) {
   return must(await db.from('household_members').select('user_id').match({ household_id, user_id })).length === 1;
 }
 
-export const startRequest = (request_kind: 'plan' | 'price' | 'recipe') => async (for_household: string): Promise<string> =>
+export const startRequest = (request_kind: 'plan' | 'price' | 'recipe' | 'dish') => async (for_household: string): Promise<string> =>
   must(await db.rpc('start_plan_request', { for_household, request_kind }));
 
 export async function finishRequest(id: string) {
@@ -36,8 +36,8 @@ export async function finishRequest(id: string) {
 /** The setup, the prices and the food at home: everything a cost depends on. */
 export async function loadHousehold(household_id: string) {
   const [setup, ingredients, prices, household, pantry] = await Promise.all([
-    db.from('households').select('region, people, appliances, diet, allergies, dislikes').eq('id', household_id).single(),
-    db.from('ingredients').select('id, name, unit, price_qty, buy_step, allergens')
+    db.from('households').select('region, people, appliances, diet, allergies, dislikes, body_kg').eq('id', household_id).single(),
+    db.from('ingredients').select('id, name, unit, price_qty, buy_step, allergens, edible_pct')
       // This key passes the security rules, so another account's own foods must be left out here.
       .or(`household_id.is.null,household_id.eq.${household_id}`).order('id'),
     db.from('official_prices').select('ingredient_id, price_centavos, price_sources(area, report_date)'),
@@ -51,9 +51,9 @@ export async function loadHousehold(household_id: string) {
 }
 
 export async function loadCurrentPlan(household_id: string) {
-  const [plan] = must(await db.from('plans').select('budget_centavos, days, plan_meals(id, day, meal, dish, ingredients)')
+  const [plan] = must(await db.from('plans').select('budget_centavos, days, plan_meals(id, day, meal, dish, ingredients, dish_id, is_cut, dishes(steps))')
     .eq('household_id', household_id).eq('status', 'current'));
-  return plan ? { ...plan, plan_meals: plan.plan_meals as (PlanMeal & { id: string })[] } : null;
+  return plan ? { ...plan, plan_meals: plan.plan_meals as unknown as (PlanMeal & { id: string })[] } : null;
 }
 
 /** For the functions that use Groq. The wait starts now. */

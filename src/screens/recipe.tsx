@@ -4,32 +4,42 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Awning } from '@/components/awning';
 import { Button } from '@/components/button';
+import { Press } from '@/components/press';
 import { Skeleton, SkeletonGroup } from '@/components/skeleton';
+import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
 import { useLoad } from '@/hooks/use-load';
-import { LoadingScreen, ProblemScreen } from '@/screens/status';
+import { useSubmit } from '@/hooks/use-submit';
+import { LoadingScreen, NotUpdated, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
 import { loadFoods } from '@/utils/ingredients';
+import { addMacros, fiberLine, macroLine } from '@/utils/macros';
 import { problemText } from '@/utils/messages';
-import { mealLabel, requestRecipe } from '@/utils/plan';
+import { mealLabel, requestPlan, requestRecipe } from '@/utils/plan';
 import { formatQty } from '@/utils/plan-draft';
 import { supabase } from '@/utils/supabase';
 
 async function loadMeal(mealId: string) {
   const [foods, meal] = await Promise.all([
     loadFoods(),
-    supabase.from('plan_meals').select('day, meal, dish, ingredients, servings').eq('id', mealId).maybeSingle(),
+    supabase.from('plan_meals').select('day, meal, dish, ingredients, servings, dish_id, is_cut').eq('id', mealId).maybeSingle(),
   ]);
   if (meal.error) throw new Error(problemText(meal.error));
   if (!meal.data) throw new Error(problemText({ code: 'not_found' }));
-  return { foods, meal: meal.data };
+  const { dish_id } = meal.data;
+  if (!dish_id) return { foods, meal: meal.data, gym: null };
+  const gym = await supabase.from('dishes').select('id, cut_note').eq('id', dish_id).single();
+  if (gym.error) throw new Error(problemText(gym.error));
+  return { foods, meal: meal.data, gym: gym.data };
 }
 
 /** SCR-7: one meal, with its amounts and steps (US-8). Groq writes the steps the first time, so they come later than the rest. */
 export function RecipeScreen({ mealId }: { mealId: string }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
-  const { data, problem, retry } = useLoad(useCallback(() => loadMeal(mealId), [mealId]));
+  const toast = useToast();
+  const { busy, error, submit } = useSubmit();
+  const { data, problem, stale, retry, reload } = useLoad(useCallback(() => loadMeal(mealId), [mealId]));
   const recipe = useLoad(useCallback(() => requestRecipe(supabase.functions, mealId), [mealId]));
   const back = <Button variant="link" label="Back to plan" onPress={() => router.dismissTo('/plan')} />;
 
@@ -48,7 +58,18 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
   }
   if (!data) return <LoadingScreen />;
   // The steps belong to the dish that came with them, in case someone swapped the meal a moment ago.
-  const { dish, servings, ingredients } = recipe.data ?? data.meal;
+  // Changing the version of a gym meal keeps its dish and steps, and changes the amounts.
+  const { gym } = data;
+  const { dish, servings, ingredients } = gym && (!recipe.data || recipe.data.dish === data.meal.dish) ? data.meal : recipe.data ?? data.meal;
+  const total = addMacros([{ ingredients, servings }], data.foods);
+
+  function change(dish_id: string, is_cut: boolean) {
+    submit(is_cut ? 'cut' : 'regular', async () => {
+      await requestPlan(supabase.functions, { swap_meal_id: mealId, dish_id, is_cut });
+      reload();
+      toast(is_cut ? 'Changed to the cut version.' : 'Changed to the regular version.');
+    });
+  }
 
   return (
     <View style={styles.page}>
@@ -57,10 +78,44 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
         <View style={styles.heading}>
           <Txt weight="bold" color={colors.mute}>Day {data.meal.day}, {mealLabel(data.meal.meal).toLowerCase()}</Txt>
           <Txt weight="black" size={28} accessibilityRole="header">{dish}</Txt>
+          {!!gym && <Txt weight="bold" color={colors.deep} style={styles.tag}>Gym meal</Txt>}
+        </View>
+        {stale && <NotUpdated />}
+        <View style={styles.card}>
+          <Txt weight="black" size={20} accessibilityRole="header">Nutrition for one person</Txt>
+          <Txt weight="bold" color={colors.deep}>{macroLine(total)}</Txt>
+          <Txt color={colors.mute}>{fiberLine(total)}</Txt>
+          {!!gym?.cut_note && (
+            <>
+              <View style={styles.versions} accessibilityRole="radiogroup" accessibilityLabel="Version">
+                {[false, true].map((cut) => {
+                  const on = data.meal.is_cut === cut;
+                  return (
+                    <Press
+                      key={String(cut)}
+                      disabled={!!busy}
+                      onPress={() => !on && change(gym.id, cut)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={cut ? `Cut version. ${gym.cut_note}` : 'Regular version'}
+                      accessibilityState={{ checked: on, disabled: !!busy }}
+                      style={[styles.version, on && styles.on]}
+                    >
+                      <Txt weight="bold" color={on ? colors.white : colors.ink} style={styles.center}>
+                        {busy === (cut ? 'cut' : 'regular') ? 'Changing…' : cut ? 'Cut' : 'Regular'}
+                      </Txt>
+                    </Press>
+                  );
+                })}
+              </View>
+              <Txt size={14} color={colors.mute}>Cut version: {gym.cut_note} Changing it adds up your groceries again.</Txt>
+              {!!error && <Txt weight="bold" color={colors.danger} accessibilityLiveRegion="polite">{error}</Txt>}
+            </>
+          )}
         </View>
         <View style={styles.card}>
           <Txt weight="black" size={20} accessibilityRole="header">Ingredients</Txt>
           {servings > 1 && <Txt size={14} color={colors.mute}>This older plan is for {servings} people.</Txt>}
+          <Txt size={14} color={colors.mute}>Amounts are uncooked, without bone, shell or peel.{gym ? ' 100 g of cooked rice is about 36 g uncooked.' : ''}</Txt>
           <View>
             {ingredients.map(({ ingredient_id, qty }, i) => {
               const food = data.foods.find((f) => f.id === ingredient_id);
@@ -87,7 +142,7 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
             </>
           ) : (
             <>
-              <Txt color={colors.mute}>Getting the steps. The first time can take up to 30 seconds.</Txt>
+              <Txt color={colors.mute}>Getting the steps.{gym ? '' : ' The first time can take up to 30 seconds.'}</Txt>
               <SkeletonGroup label="Loading the steps" style={styles.loading}>
                 <Skeleton height={20} />
                 <Skeleton height={20} />
@@ -96,7 +151,7 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
             </>
           )}
         </View>
-        <Txt size={14} color={colors.mute}>The steps are written by AI. Check that meat, fish and eggs are fully cooked, and read the label on packaged food if anyone has an allergy.</Txt>
+        <Txt size={14} color={colors.mute}>{gym ? 'The steps come from a gym meal guide.' : 'The steps are written by AI.'} Check that meat, fish and eggs are fully cooked, and read the label on packaged food if anyone has an allergy.</Txt>
         {back}
       </ScrollView>
     </View>
@@ -112,5 +167,13 @@ const styles = StyleSheet.create({
   grow: { flex: 1 },
   step: { flexDirection: 'row', gap: 12 },
   number: { minWidth: 24 },
+  tag: { alignSelf: 'flex-start', paddingVertical: 4, paddingHorizontal: 12, borderRadius: radius.pill, overflow: 'hidden', backgroundColor: colors.paper },
+  versions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  version: {
+    flexGrow: 1, flexBasis: 120, alignItems: 'center', justifyContent: 'center', minHeight: 48, paddingVertical: 8, paddingHorizontal: 14,
+    borderRadius: radius.pill, borderWidth: 2, borderColor: colors.outline, backgroundColor: colors.white,
+  },
+  on: { backgroundColor: colors.deep, borderColor: colors.deep },
+  center: { textAlign: 'center' },
   loading: { gap: 12 },
 });

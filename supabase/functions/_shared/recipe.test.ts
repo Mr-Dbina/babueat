@@ -134,3 +134,18 @@ test('the daily limit stops new recipes but not saved ones', async () => {
   await assert.rejects(setUp(RICE, [], { limit: 0 }).run(), code('recipe_limit'));
   assert.deepEqual((await setUp({ ...RICE, steps: STEPS }, [], { limit: 0 }).run()).steps, STEPS);
 });
+
+test('a gym meal shows its own steps, without Groq and without using a request', async () => {
+  const { run, asked, used } = setUp({ ...RICE, dish_steps: STEPS }, []);
+  assert.deepEqual((await run()).steps, STEPS);
+  assert.deepEqual([asked.length, used()], [0, [0, 0]]);
+});
+test('a gym meal is refused when its steps name a new allergy, because they are not written again', async () => {
+  const vinegar = { id: 'vinegar', name: 'Vinegar', unit: 'ml', allergens: ['yeast'] };
+  const meal = { ...RICE, dish_steps: ['Serve with vinegar on the side.'], foods: [...RICE.foods, vinegar] };
+  for (const allergy of ['yeast', 'other:vinegar']) {
+    const { run, asked } = setUp({ ...meal, allergies: [allergy] }, []);
+    await assert.rejects(run(), code('setup_changed'), allergy);
+    assert.equal(asked.length, 0);
+  }
+});
