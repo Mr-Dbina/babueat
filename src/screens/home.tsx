@@ -41,6 +41,12 @@ export function HomeScreen() {
           />
         )}
         <View style={styles.card}>
+          <Txt weight="black" size={20} accessibilityRole="header">Plan your meals</Txt>
+          <Txt color={colors.mute}>Set a budget, the days and meals, and the food you already have.</Txt>
+          <Button label="New plan" onPress={() => router.navigate('/new-plan')} />
+          <Button variant="light" label="Edit setup" onPress={() => router.navigate('/setup')} />
+        </View>
+        <View style={styles.card}>
           <Txt weight="black" size={20} accessibilityRole="header">Invite someone</Txt>
           <Txt color={colors.mute}>Anyone with this code can join and see this household.</Txt>
           <Txt weight="black" size={20} selectable style={styles.code}>{code}</Txt>

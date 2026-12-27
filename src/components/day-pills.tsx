@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Press } from '@/components/press';
 import { Txt } from '@/components/txt';
-import { colors, radius } from '@/theme';
+import { colors } from '@/theme';
 
 type Props = { label: string; value: number; onChange: (days: number) => void };
 
@@ -14,6 +14,8 @@ export function DayPills({ label, value, onChange }: Props) {
         {[1, 2, 3, 4, 5, 6, 7].map((day) => (
           <Press
             key={day}
+            // Covers the gap, so a narrow button is still easy to tap.
+            hitSlop={{ left: 2, right: 2 }}
             onPress={() => onChange(day)}
             accessibilityRole="radio"
             accessibilityLabel={day === 1 ? '1 day' : `${day} days`}
@@ -30,9 +32,10 @@ export function DayPills({ label, value, onChange }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  row: { flexDirection: 'row', gap: 4 },
   pill: {
-    flexGrow: 1, alignItems: 'center', minHeight: 48, borderRadius: radius.pill,
+    // Seven 44 px minimums do not fit inside a card on a 360 to 393 px screen, and the last one wrapped.
+    flex: 1, minWidth: 0, alignItems: 'center', minHeight: 48, borderRadius: 14,
     backgroundColor: colors.white, borderWidth: 2, borderColor: colors.outline,
   },
   on: { backgroundColor: colors.deep, borderColor: colors.deep },

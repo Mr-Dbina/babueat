@@ -53,6 +53,8 @@ function Screens() {
       </Stack.Protected>
       <Stack.Protected guard={screen === 'home'}>
         <Stack.Screen name="add-household" />
+        <Stack.Screen name="setup" />
+        <Stack.Screen name="new-plan" />
       </Stack.Protected>
     </Stack>
   );

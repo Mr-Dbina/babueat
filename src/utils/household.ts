@@ -28,13 +28,16 @@ type AccountState = {
   recovering: boolean;
   /** How many households the user is in. Undefined until they are loaded. */
   households: number | undefined;
+  /** The household in use has finished setup. */
+  setUp: boolean;
 };
 
 /** The one screen that `/` shows. */
-export function screenFor({ signedIn, failed, recovering, households }: AccountState) {
+export function screenFor({ signedIn, failed, recovering, households, setUp }: AccountState) {
   if (signedIn === false) return 'login';
   if (signedIn && recovering) return 'new-password';
   if (failed) return 'retry';
   if (!signedIn || households === undefined) return 'loading';
-  return households ? 'home' : 'household';
+  if (!households) return 'household';
+  return setUp ? 'home' : 'setup';
 }

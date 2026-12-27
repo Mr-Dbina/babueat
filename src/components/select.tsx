@@ -8,10 +8,10 @@ import { Txt } from '@/components/txt';
 import { colors } from '@/theme';
 
 type Option = { value: string; label: string };
-type Props = { label: string; options: readonly Option[]; value: string | null; onChange: (value: string) => void };
+type Props = { label: string; options: readonly Option[]; value: string | null; placeholder?: string; onChange: (value: string) => void };
 
 /** UI-1: replaces the system dropdown. */
-export function Select({ label, options, value, onChange }: Props) {
+export function Select({ label, options, value, placeholder = 'Choose one', onChange }: Props) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const chosen = options.find((o) => o.value === value)?.label;
@@ -26,12 +26,12 @@ export function Select({ label, options, value, onChange }: Props) {
           setQuery('');
           setOpen(true);
         }}
-        accessibilityLabel={`${label}: ${chosen ?? 'not chosen'}`}
+        accessibilityLabel={`${label}: ${chosen ?? placeholder}`}
         accessibilityHint="Opens a list"
         accessibilityState={{ expanded: open }}
         style={styles.trigger}
       >
-        <Txt color={chosen ? colors.ink : colors.mute} style={styles.grow}>{chosen ?? 'Choose one'}</Txt>
+        <Txt color={chosen ? colors.ink : colors.mute} style={styles.grow}>{chosen ?? placeholder}</Txt>
         <MaterialCommunityIcons name="chevron-down" size={24} color={colors.ink} />
       </Press>
       <Sheet visible={open} onClose={close} title={label}>
@@ -41,6 +41,7 @@ export function Select({ label, options, value, onChange }: Props) {
           keyExtractor={(o) => o.value}
           keyboardShouldPersistTaps="handled"
           style={styles.list}
+          contentContainerStyle={styles.listContent}
           ItemSeparatorComponent={Divider}
           ListEmptyComponent={<Txt color={colors.mute} style={styles.empty}>Nothing matches “{query.trim()}”.</Txt>}
           renderItem={({ item }) => (
@@ -74,6 +75,7 @@ const styles = StyleSheet.create({
   },
   grow: { flex: 1 },
   list: { flexGrow: 0, flexShrink: 1 },
+  listContent: { paddingBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10, paddingHorizontal: 8 },
   divider: { height: 1, backgroundColor: colors.line },
   empty: { paddingVertical: 24, textAlign: 'center' },

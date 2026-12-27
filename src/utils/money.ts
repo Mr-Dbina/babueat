@@ -13,3 +13,6 @@ export function parsePeso(text: string): number | null {
   if (!match) return null;
   return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0')) || null;
 }
+
+/** Cleans an amount while it is typed: "015" becomes "15", and "0.50" stays. */
+export const stripLeadingZeros = (text: string) => text.replace(/^(₱?)0+(?=\d)/, '$1');

@@ -66,7 +66,7 @@ npm run lint
 | `supabase/migrations/` | Tables, security rules and invite codes |
 | `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
-| `src/screens/` | The screens that `src/app/index.tsx` chooses between, by account state |
+| `src/screens/` | Screens used by the routes in `src/app/`. `index.tsx` chooses between most of them, by account state |
 | `src/components/` | The app's own controls, UI-1 to UI-7 in the blueprint |
 | `src/theme.ts` | Colours and font names |
 | `assets/` | App icon and login art |

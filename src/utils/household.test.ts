@@ -38,7 +38,7 @@ test('pickActive keeps the saved household only while the user is in it', () => 
 });
 
 test('screenFor sends each account state to one screen', () => {
-  const signedIn = { signedIn: true, failed: false, recovering: false, households: 1 };
+  const signedIn = { signedIn: true, failed: false, recovering: false, households: 1, setUp: true };
   assert.equal(screenFor({ ...signedIn, signedIn: undefined }), 'loading');
   assert.equal(screenFor({ ...signedIn, signedIn: undefined, failed: true }), 'retry');
   assert.equal(screenFor({ ...signedIn, signedIn: false, households: undefined }), 'login');
@@ -48,6 +48,8 @@ test('screenFor sends each account state to one screen', () => {
   assert.equal(screenFor({ ...signedIn, failed: true }), 'retry');
   assert.equal(screenFor({ ...signedIn, households: 0 }), 'household');
   assert.equal(screenFor(signedIn), 'home');
+  assert.equal(screenFor({ ...signedIn, setUp: false }), 'setup');
+  assert.equal(screenFor({ ...signedIn, households: 0, setUp: false }), 'household');
   // The new password comes first, whatever else is still loading.
   assert.equal(screenFor({ ...signedIn, recovering: true, households: undefined }), 'new-password');
 });

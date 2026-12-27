@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AuthScreen } from '@/components/auth-screen';
 import { Awning } from '@/components/awning';
@@ -26,9 +27,18 @@ export function LoadingScreen() {
 export function RetryScreen() {
   const { problem, retry, user } = useAccount();
   return (
+    <ProblemScreen problem={problem} retry={retry}>
+      {!!user && <Button variant="link" label="Log out" onPress={logOut} />}
+    </ProblemScreen>
+  );
+}
+
+/** Something did not load. `children` is the way out besides trying again. */
+export function ProblemScreen({ problem, retry, children }: { problem: string | null; retry: () => void; children: ReactNode }) {
+  return (
     <AuthScreen compact title="BabuEat could not load" subtitle="Your account is safe." error={problem}>
       <Button label="Try again" onPress={retry} />
-      {!!user && <Button variant="link" label="Log out" onPress={logOut} />}
+      {children}
     </AuthScreen>
   );
 }

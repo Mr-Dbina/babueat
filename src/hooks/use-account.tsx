@@ -4,9 +4,11 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Database } from '@/types/database';
 import { pickActive, screenFor } from '@/utils/household';
 import { problemText } from '@/utils/messages';
+import { setupDone } from '@/utils/setup';
 import { supabase } from '@/utils/supabase';
 
-export type Household = Pick<Database['public']['Tables']['households']['Row'], 'id' | 'name' | 'invite_code' | 'region'>;
+export type Household = Database['public']['Tables']['households']['Row'];
+export const HOUSEHOLD_COLUMNS = 'id, name, invite_code, region, people, appliances, diet, allergies, dislikes';
 type Loaded = { userId: string; households: Household[]; active: Household | null };
 
 type Account = {
@@ -19,6 +21,8 @@ type Account = {
   retry: () => void;
   /** Makes this the household in use, and loads it first when it is new. */
   openHousehold: (id: string) => Promise<void>;
+  /** Shows a household as the server now has it. */
+  householdChanged: (household: Household) => void;
   passwordSaved: () => void;
 };
 
@@ -79,7 +83,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const load = useCallback(async (id: string) => {
     setProblem(null);
     const [{ data, error }, savedId] = await Promise.all([
-      supabase.from('households').select('id, name, invite_code, region').order('name'),
+      supabase.from('households').select(HOUSEHOLD_COLUMNS).order('name'),
       AsyncStorage.getItem(savedKey(id)).catch(() => null),
     ]);
     // The user logged out or changed while this was loading.
@@ -92,6 +96,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- it starts a request for the new user
     if (userId) load(userId);
   }, [userId, load]);
+
+  const householdChanged = useCallback((next: Household) => {
+    setLoaded((now) => now && {
+      ...now,
+      households: now.households.map((h) => (h.id === next.id ? next : h)),
+      active: now.active?.id === next.id ? next : now.active,
+    });
+  }, []);
 
   const mine = loaded && loaded.userId === userId ? loaded : null;
 
@@ -107,13 +119,20 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   return (
     <AccountContext.Provider
       value={{
-        screen: screenFor({ signedIn: user === undefined ? undefined : !!user, failed: !!problem, recovering, households: mine?.households.length }),
+        screen: screenFor({
+          signedIn: user === undefined ? undefined : !!user,
+          failed: !!problem,
+          recovering,
+          households: mine?.households.length,
+          setUp: !!mine?.active && setupDone(mine.active),
+        }),
         user: user ?? null,
         households: mine?.households ?? [],
         active: mine?.active ?? null,
         problem,
         retry: () => (userId ? load(userId) : restore()),
         openHousehold,
+        householdChanged,
         passwordSaved: () => setRecovering(false),
       }}
     >

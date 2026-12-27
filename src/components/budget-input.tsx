@@ -3,7 +3,7 @@ import { StyleSheet, TextInput, View } from 'react-native';
 import { Slider } from '@/components/slider';
 import { Txt } from '@/components/txt';
 import { colors, fonts, radius } from '@/theme';
-import { formatPeso, parsePeso } from '@/utils/money';
+import { formatPeso, parsePeso, stripLeadingZeros } from '@/utils/money';
 
 type Props = {
   label: string;
@@ -12,6 +12,7 @@ type Props = {
   min: number;
   max: number;
   step: number;
+  /** Gives 0 while the typed amount is not valid, so an older amount is never saved in its place. */
   onChange: (centavos: number) => void;
 };
 
@@ -27,9 +28,8 @@ export function BudgetInput({ label, value, min, max, step, onChange }: Props) {
         value={draft ?? formatPeso(value)}
         onFocus={() => setDraft(formatPeso(value).replace(/[₱,]/g, '').replace(/\.00$/, ''))}
         onChangeText={(text) => {
-          setDraft(text);
-          const centavos = parsePeso(text);
-          if (centavos !== null) onChange(centavos);
+          setDraft(stripLeadingZeros(text));
+          onChange(parsePeso(text) ?? 0);
         }}
         onBlur={() => setDraft(null)}
         keyboardType="decimal-pad"
@@ -44,13 +44,17 @@ export function BudgetInput({ label, value, min, max, step, onChange }: Props) {
       <Txt size={14} color={invalid ? colors.danger : colors.mute} weight={invalid ? 'bold' : 'medium'} accessibilityLiveRegion="polite" style={styles.hint}>
         {invalid ? 'Type an amount above zero, such as 1,234.50.' : 'Slide, or tap the amount to type.'}
       </Txt>
-      <Slider label={label} value={value} min={min} max={max} step={step} format={formatPeso} onChange={onChange} />
+      <Slider label={label} value={value} min={min} max={max} step={step} format={formatPeso} onChange={(centavos) => {
+        // Sliding while the amount is being typed must replace the typed text.
+        setDraft(null);
+        onChange(centavos);
+      }} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: 4, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
+  card: { gap: 8, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
   amount: {
     fontFamily: fonts.black, fontSize: 36, color: colors.ink, textAlign: 'center', paddingVertical: 4, paddingHorizontal: 0,
     borderBottomWidth: 2, borderColor: colors.outline,

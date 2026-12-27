@@ -224,11 +224,16 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone; the home-screen icon is checked in phase 10, because Expo Go shows its own | | Done |
 | 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes: 110 of 110 on hosted project `hfgrwayzvkekjvaoqoxr`, 88 ingredients loaded (78 priced, 10 unpriced), 0 test rows left | Supabase account | Done |
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household: checked on a Redmi Note 11 in Expo Go, with email login and password reset. Google login shows a "not ready yet" message until Google Cloud OAuth is set up | Google Cloud login (deferred) | Done, except Google login |
-| 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited | | Next |
-| 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | |
+| 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited: checked on a Redmi Note 11 in Expo Go, including sheets that stay above the keyboard and the navigation bar, scroll to the last item, and close by handle, down arrow, dimmed area and Android Back | | Done |
+| 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | Next |
 | 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | |
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | |
 | 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
+
+Two defaults were approved in phase 6:
+
+1. A household with no appliances counts as "setup not finished". There is no separate database column for it.
+2. Budget, days and meals are saved on each phone. Food at home (`pantry_items`) is shared through Supabase.
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 
