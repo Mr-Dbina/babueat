@@ -44,6 +44,7 @@ export function HomeScreen() {
           <Txt weight="black" size={20} accessibilityRole="header">Plan your meals</Txt>
           <Txt color={colors.mute}>Set a budget, the days and meals, and the food you already have.</Txt>
           <Button label="New plan" onPress={() => router.navigate('/new-plan')} />
+          <Button variant="light" label="Open current plan" onPress={() => router.navigate('/plan')} />
           <Button variant="light" label="Edit setup" onPress={() => router.navigate('/setup')} />
         </View>
         <View style={styles.card}>

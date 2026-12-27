@@ -449,6 +449,13 @@
     }
   },
 
+  "functions": {
+    "generate-plan": {
+      // The function checks the login itself, so it does not depend on how the project signs its tokens.
+      "verify_jwt": false
+    }
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

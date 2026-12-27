@@ -107,7 +107,7 @@ Groq never supplies a price or a total.
 
 | ID | Name | Input | Output | Errors |
 |---|---|---|---|---|
-| API-1 | `generate-plan` | budget, days, meals; or a meal to swap | saved plan ID | not signed in, invalid input, daily limit reached, Groq busy, no usable ingredients |
+| API-1 | `generate-plan` | budget, days, meals; or a meal to swap | saved plan ID | not signed in, invalid input, not found, already running, setup changed, daily limit reached, Groq busy, bad reply, no usable ingredients |
 | API-2 | `get-recipe` | plan meal ID | steps, saved after the first request | not signed in, not your meal, Groq busy |
 
 ### Security
@@ -117,8 +117,8 @@ Groq never supplies a price or a total.
 | SEC-1 | Reading another household's data | Row-level security by household membership |
 | SEC-2 | Groq key leak | Supabase secret only |
 | SEC-3 | Guessing invite codes | Long random code; joining goes through a database function |
-| SEC-4 | Using up the Groq quota | Daily plan limit per household |
-| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks |
+| SEC-4 | Using up the Groq quota | 10 requests per household per Manila day, new plans and swaps together, and one at a time |
+| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Only the server writes plans; a member can change nothing but `ticked` |
 
 ---
 
@@ -190,9 +190,10 @@ Money columns end in `_centavos` and are integers.
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
 | `household_prices` | ingredient, region, price paid, quantity it bought, date | members |
 | `pantry_items` | food at home | members |
-| `plans` | budget, days, total, status | members |
-| `plan_meals` | day, meal, dish, ingredients, steps | members |
-| `grocery_items` | ingredient, quantity, cost, price source, ticked | members |
+| `plans` | budget, days, total, status | members, read only |
+| `plan_meals` | day, meal, dish, ingredients, steps | members, read only |
+| `grocery_items` | ingredient, quantity, cost, price source, ticked | members; they can change only `ticked` |
+| `plan_requests` | one row for each new plan or swap, for the daily limit | server only |
 
 | ID | Rule |
 |---|---|
@@ -225,8 +226,8 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes: 110 of 110 on hosted project `hfgrwayzvkekjvaoqoxr`, 88 ingredients loaded (78 priced, 10 unpriced), 0 test rows left | Supabase account | Done |
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household: checked on a Redmi Note 11 in Expo Go, with email login and password reset. Google login shows a "not ready yet" message until Google Cloud OAuth is set up | Google Cloud login (deferred) | Done, except Google login |
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited: checked on a Redmi Note 11 in Expo Go, including sheets that stay above the keyboard and the navigation bar, scroll to the last item, and close by handle, down arrow, dimmed area and Android Back | | Done |
-| 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass | Groq API key | Next |
-| 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | |
+| 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass: `generate-plan` version 5 is live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 129 of 129, and 6 of 6 checks pass on a Redmi Note 11 in Expo Go | Groq API key | Done |
+| 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | Next |
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | |
 | 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
 
@@ -234,6 +235,30 @@ Two defaults were approved in phase 6:
 
 1. A household with no appliances counts as "setup not finished". There is no separate database column for it.
 2. Budget, days and meals are saved on each phone. Food at home (`pantry_items`) is shared through Supabase.
+
+Rules approved in phase 7:
+
+1. A household gets 10 requests per Manila day. New plans, swaps and failed requests all count. A second request is refused while one runs; one that never finishes stops blocking after a minute. `plan_requests` and `start_plan_request` enforce this.
+2. Members cannot write to `plans`, `plan_meals` or `grocery_items`, except `ticked`. The server saves through `save_plan`, which stores the plan and groceries together or nothing, and checks allergies again.
+3. A new plan replaces the current one. A failed request leaves the current plan as it was.
+
+Live results in phase 7, for 3 meals a day:
+
+| Request | Meals | Total and budget | Time |
+|---|---|---|---|
+| 1 day | 3 | ₱202.00 of ₱400 | 7.0 s |
+| 3 days | 9 | ₱412.46 of ₱1,200 | 5.0 s |
+| 7 days | 21 | ₱1,132.75 of ₱2,800 | 8.8 s; all 4 runs passed, in 5.8, 8.8, 10.7 and 23.5 s |
+| Swap | 1 | | 2 of 2 passed, in 4.3 and 4.6 s |
+
+The phone checks on the Redmi Note 11 covered the empty plan screen, a double tap on Make plan, the new total after a swap, the shortfall for 7 days on ₱100, an egg allergy, and airplane mode keeping the old plan.
+
+Known limits after phase 7:
+
+- Groq's free plan allows 8,000 tokens a minute, so two large plans close together can wait or return "busy".
+- When part of an answer is refused, only those meals are asked for again. This makes the request slower.
+- The diet text only guides Groq. Allergies and dislikes are enforced by code.
+- The Android navigation bar icons are faint.
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 

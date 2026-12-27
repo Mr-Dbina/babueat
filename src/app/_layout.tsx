@@ -55,6 +55,7 @@ function Screens() {
         <Stack.Screen name="add-household" />
         <Stack.Screen name="setup" />
         <Stack.Screen name="new-plan" />
+        <Stack.Screen name="plan" />
       </Stack.Protected>
     </Stack>
   );

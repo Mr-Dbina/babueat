@@ -52,7 +52,18 @@ npm run typecheck
 npm run lint
 ```
 
-`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It makes two test accounts and deletes them at the end.
+`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It makes two test accounts and deletes them at the end. Add `-- --plans` to also make real plans for 1, 3 and 7 days and swap a meal. That needs `generate-plan` on the server and takes about 4 minutes.
+
+## Put the server code online
+
+You need the Supabase account that owns the project. `GROQ_API_KEY` goes in the dashboard under Edge Functions > Secrets, never in a file here.
+
+```
+supabase login
+supabase link --project-ref hfgrwayzvkekjvaoqoxr
+supabase db push
+supabase functions deploy generate-plan
+```
 
 ## Files
 
@@ -63,7 +74,9 @@ npm run lint
 | `data/prices/raw/` | Everything read from each PDF |
 | `data/prices/official_prices.csv` | The prices the app will use |
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
-| `supabase/migrations/` | Tables, security rules and invite codes |
+| `supabase/functions/_shared/plan.ts` | The question to Groq, and every check on its answer |
+| `supabase/functions/generate-plan/` | Makes a plan or swaps one meal. Reads and saves through the database |
+| `supabase/migrations/` | Tables, security rules, invite codes, the daily limit and saving a plan |
 | `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
 | `src/screens/` | Screens used by the routes in `src/app/`. `index.tsx` chooses between most of them, by account state |

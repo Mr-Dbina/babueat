@@ -22,6 +22,16 @@ const BY_CODE = new Map([
   ['bad_code_verifier', EXPIRED],
   // The app starts a link and must finish it, so a link asked for on another phone fails here.
   ['pkce_code_verifier_not_found', EXPIRED],
+  // PlanError codes from supabase/functions/_shared/plan.ts.
+  ['not_signed_in', 'Your login has ended. Log in again.'],
+  ['not_found', 'This plan was replaced or is no longer yours. Go back and open the current one.'],
+  ['already_running', 'A plan is already being made for your household. Wait a moment, then open the current plan.'],
+  ['setup_changed', 'Your allergies or prices changed, so this plan no longer fits. Make a new plan.'],
+  ['no_ingredients', 'No food with a price fits your allergies and dislikes. Edit your setup, then try again.'],
+  ['daily_limit', 'Your household used all 10 plans and swaps for today. Try again tomorrow.'],
+  ['bad_reply', 'We could not make a safe plan this time. Nothing was saved. Try again.'],
+  ['groq_busy', 'The meal planner is busy. Nothing was saved. Wait a minute, then try again.'],
+  ['timeout', 'This took too long. Look at your current plan first, in case it finished. Then try again.'],
 ]);
 
 /** Any error from Supabase Auth, the database or fetch. The raw message is never shown. */

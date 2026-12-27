@@ -34,6 +34,6 @@ test('money columns are integers and every table has row-level security', () => 
   assert.equal(money.length, 5);
   for (const [, column, type] of money) assert.equal(type, 'integer', column);
   const tables = [...migrations.matchAll(/create table public\.(\w+)/g)].map((m) => m[1]);
-  assert.equal(tables.length, 10);
+  assert.equal(tables.length, 11);
   for (const table of tables) assert.ok(migrations.includes(`alter table public.${table} enable row level security;`), table);
 });
