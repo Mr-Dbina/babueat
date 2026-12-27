@@ -8,7 +8,7 @@ type Table<Row, Optional extends keyof Row = never> = {
   Relationships: [];
 };
 
-/** Written only by save_plan on the server. `Change` is what a member may still update. */
+/** Written only by save_plan and save_price on the server. `Change` is what a member may still update. */
 type ServerTable<Row, Change = never> = { Row: Row; Insert: never; Update: Change; Relationships: [] };
 
 export type Database = {
@@ -52,7 +52,7 @@ export type Database = {
         household_id: string;
         user_id: string;
       }>;
-      household_prices: Table<{
+      household_prices: ServerTable<{
         id: string;
         household_id: string;
         ingredient_id: string;
@@ -60,7 +60,7 @@ export type Database = {
         price_centavos: number;
         price_qty: number;
         paid_on: string;
-      }, 'id' | 'paid_on'>;
+      }>;
       pantry_items: Table<{
         household_id: string;
         ingredient_id: string;
@@ -84,6 +84,8 @@ export type Database = {
         dish: string;
         ingredients: Amount[];
         steps: string[] | null;
+        /** How many people the amounts in `ingredients` are for. */
+        servings: number;
       }>;
       grocery_items: ServerTable<{
         plan_id: string;

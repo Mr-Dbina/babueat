@@ -450,8 +450,14 @@
   },
 
   "functions": {
+    // Each function checks the login itself, so it does not depend on how the project signs its tokens.
     "generate-plan": {
-      // The function checks the login itself, so it does not depend on how the project signs its tokens.
+      "verify_jwt": false
+    },
+    "get-recipe": {
+      "verify_jwt": false
+    },
+    "save-price": {
       "verify_jwt": false
     }
   },

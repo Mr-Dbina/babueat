@@ -108,7 +108,8 @@ Groq never supplies a price or a total.
 | ID | Name | Input | Output | Errors |
 |---|---|---|---|---|
 | API-1 | `generate-plan` | budget, days, meals; or a meal to swap | saved plan ID | not signed in, invalid input, not found, already running, setup changed, daily limit reached, Groq busy, bad reply, no usable ingredients |
-| API-2 | `get-recipe` | plan meal ID | steps, saved after the first request | not signed in, not your meal, Groq busy |
+| API-2 | `get-recipe` | plan meal ID | dish, servings, ingredients and steps; the steps are saved after the first request | not signed in, invalid input, not found, setup changed, meal changed, daily recipe limit reached, Groq busy, bad reply |
+| API-3 | `save-price` | household, ingredient, price paid, amount bought | the plan's new total, or nothing without a plan | not signed in, invalid input, not found, already running, setup changed |
 
 ### Security
 
@@ -117,8 +118,8 @@ Groq never supplies a price or a total.
 | SEC-1 | Reading another household's data | Row-level security by household membership |
 | SEC-2 | Groq key leak | Supabase secret only |
 | SEC-3 | Guessing invite codes | Long random code; joining goes through a database function |
-| SEC-4 | Using up the Groq quota | 10 requests per household per Manila day, new plans and swaps together, and one at a time |
-| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Only the server writes plans; a member can change nothing but `ticked` |
+| SEC-4 | Using up the Groq quota | 10 requests per household per Manila day, new plans and swaps together, and one at a time. 30 new recipes per household per Manila day |
+| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Only the server writes plans and prices; in a plan, a member can change nothing but `ticked` |
 
 ---
 
@@ -188,12 +189,12 @@ Money columns end in `_centavos` and are integers.
 | `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens | everyone signed in, read only |
 | `price_sources` | name, area, report date, link | everyone signed in, read only |
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
-| `household_prices` | ingredient, region, price paid, quantity it bought, date | members |
+| `household_prices` | ingredient, region, price paid, quantity it bought, date | members, read only |
 | `pantry_items` | food at home | members |
 | `plans` | budget, days, total, status | members, read only |
-| `plan_meals` | day, meal, dish, ingredients, steps | members, read only |
+| `plan_meals` | day, meal, dish, servings, ingredients, steps | members, read only |
 | `grocery_items` | ingredient, quantity, cost, price source, ticked | members; they can change only `ticked` |
-| `plan_requests` | one row for each new plan or swap, for the daily limit | server only |
+| `plan_requests` | one row for each new plan, swap, new recipe or saved price, for the daily limits and the lock | server only |
 
 | ID | Rule |
 |---|---|
@@ -227,9 +228,9 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household: checked on a Redmi Note 11 in Expo Go, with email login and password reset. Google login shows a "not ready yet" message until Google Cloud OAuth is set up | Google Cloud login (deferred) | Done, except Google login |
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited: checked on a Redmi Note 11 in Expo Go, including sheets that stay above the keyboard and the navigation bar, scroll to the last item, and close by handle, down arrow, dimmed area and Android Back | | Done |
 | 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass: `generate-plan` version 5 is live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 129 of 129, and 6 of 6 checks pass on a Redmi Note 11 in Expo Go | Groq API key | Done |
-| 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | Ticks sync between two phones; an own price changes the total | | Next |
-| 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | |
-| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
+| 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | A tick reaches a second member; an own price changes the total: `generate-plan` version 6, `get-recipe` version 1 and `save-price` version 1 are live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 159 of 159, and 7 of 7 checks pass on a Redmi Note 11 in Expo Go. The check with two real phones is in phase 10 | | Done |
+| 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | Next |
+| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data; a tick on one phone appears on the other | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
 
 Two defaults were approved in phase 6:
 
@@ -259,6 +260,44 @@ Known limits after phase 7:
 - When part of an answer is refused, only those meals are asked for again. This makes the request slower.
 - The diet text only guides Groq. Allergies and dislikes are enforced by code.
 - The Android navigation bar icons are faint.
+
+Phase 8 delivered the grocery list (SCR-6) with its price sheet, and the recipe screen (SCR-7). Migration `20261228100000_groceries_recipes_prices.sql` is applied to the hosted project.
+
+Rules approved in phase 8:
+
+1. A household gets 30 new recipes per Manila day. Opening a saved recipe again is free.
+2. Entering a price keeps the tick on that food, even when the amount to buy changes.
+3. There is no "remove my price" button. A new price replaces the old one.
+4. Saving a price waits its turn with new plans and swaps, but does not count toward the 10 daily requests.
+5. Members cannot write to `household_prices`. The server saves through `save_price`, which stores the price and the plan's new costs together or nothing.
+
+Live results in phase 8, 7 of 7 checks passed:
+
+| Request | Result | Time |
+|---|---|---|
+| 1 day | 3 meals, ₱148.57 of ₱400 | 7.8 s |
+| New recipe | 4 steps | 8.0 s |
+| Same recipe again | Free; 1 request counted in total | 1.6 s |
+| Swap | 1 meal | 4.1 s |
+
+In TEST-2, a tick by one signed-in client reached a second one in 461 ms.
+
+The phone checks on the Redmi Note 11 covered:
+
+1. An old plan and View recipe.
+2. Servings that scale the amounts, and a saved recipe that opens fast.
+3. Ticks that stay after leaving the grocery list.
+4. The price sheet: source, date, report link, and space above the keyboard and the 3-button navigation bar.
+5. A higher price that raises the total, keeps the tick and matches Your plan.
+6. "Add a price" on a food without a price.
+7. Airplane mode: the tick goes back, and ticks are saved again after reconnecting.
+
+Known limits after phase 8:
+
+- A recipe that fails still counts toward the 30 for the day.
+- Saving a price adds up the plan again with the food at home as it is now. The total can therefore also change because of food at home that was edited after the plan was made.
+- Supabase CLI 3.7.0 needs `--remote` to push migrations to the hosted project: `supabase db push --remote`.
+- The limits listed after phase 7 still apply, including the faint navigation bar icons. Phase 9 looks into those.
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 

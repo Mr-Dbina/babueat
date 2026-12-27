@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 type Loading<T> = { data?: T; problem?: string };
 
@@ -11,16 +11,22 @@ export function useLoad<T>(request: () => Promise<T>) {
     let open = true;
     request().then(
       (data) => open && setState({ data }),
-      (e) => open && setState({ problem: e instanceof Error ? e.message : 'Something went wrong. Try again.' }),
+      // A failed reload leaves what is on the screen.
+      (e) => open && setState((now) => (now.data === undefined ? { problem: e instanceof Error ? e.message : 'Something went wrong. Try again.' } : now)),
     );
     return () => {
       open = false;
     };
   }, [request, attempt]);
 
+  /** Loads again without a loading screen. An older request that is still running is ignored. */
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  /** Changes what is loaded, for a change that the server has already saved. */
+  const setData = useCallback((change: (now: T) => T) => setState((now) => (now.data === undefined ? now : { data: change(now.data) })), []);
+
   function retry() {
     setState({});
-    setAttempt(attempt + 1);
+    reload();
   }
-  return { ...state, retry };
+  return { ...state, retry, reload, setData };
 }

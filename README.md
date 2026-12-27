@@ -52,7 +52,12 @@ npm run typecheck
 npm run lint
 ```
 
-`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It makes two test accounts and deletes them at the end. Add `-- --plans` to also make real plans for 1, 3 and 7 days and swap a meal. That needs `generate-plan` on the server and takes about 4 minutes.
+`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It also checks that a tick reaches a second signed-in member over Realtime. It needs all three functions on the server, makes a few test accounts and deletes them at the end. It does not use Groq.
+
+Two options use Groq:
+
+- `npm run test:rls -- --live` runs only one plan for 1 day, one recipe and one swap. It takes about 2 minutes, because it waits for Groq's limit for one minute.
+- `npm run test:rls -- --plans` runs everything, with plans for 1, 3 and 7 days, a recipe and a swap. It takes about 5 minutes.
 
 ## Put the server code online
 
@@ -61,8 +66,8 @@ You need the Supabase account that owns the project. `GROQ_API_KEY` goes in the 
 ```
 supabase login
 supabase link --project-ref hfgrwayzvkekjvaoqoxr
-supabase db push
-supabase functions deploy generate-plan
+supabase db push --remote
+supabase functions deploy generate-plan get-recipe save-price
 ```
 
 ## Files
@@ -75,8 +80,13 @@ supabase functions deploy generate-plan
 | `data/prices/official_prices.csv` | The prices the app will use |
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
 | `supabase/functions/_shared/plan.ts` | The question to Groq, and every check on its answer |
+| `supabase/functions/_shared/recipe.ts` | The recipe question to Groq, and the allergy check on every opening |
+| `supabase/functions/_shared/price.ts` | Saves a price the household paid and adds up the plan again |
+| `supabase/functions/_shared/server.ts` | Login, database and error handling for all three functions |
 | `supabase/functions/generate-plan/` | Makes a plan or swaps one meal. Reads and saves through the database |
-| `supabase/migrations/` | Tables, security rules, invite codes, the daily limit and saving a plan |
+| `supabase/functions/get-recipe/` | Returns a meal's steps. Groq writes them once, at most 30 new recipes a day for each household |
+| `supabase/functions/save-price/` | Saves the price paid. Does not use Groq |
+| `supabase/migrations/` | Tables, security rules, invite codes, the daily limits, and saving a plan or a price |
 | `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
 | `src/screens/` | Screens used by the routes in `src/app/`. `index.tsx` chooses between most of them, by account state |

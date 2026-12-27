@@ -56,6 +56,8 @@ function Screens() {
         <Stack.Screen name="setup" />
         <Stack.Screen name="new-plan" />
         <Stack.Screen name="plan" />
+        <Stack.Screen name="groceries" />
+        <Stack.Screen name="recipe" />
       </Stack.Protected>
     </Stack>
   );

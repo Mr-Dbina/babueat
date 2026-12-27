@@ -12,8 +12,8 @@ export type PlanMeal = Slot & Meal;
 
 // The app turns each code into a message in src/utils/messages.ts.
 const STATUS = {
-  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409,
-  no_ingredients: 422, daily_limit: 429, server_error: 500, bad_reply: 502, groq_busy: 503,
+  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409, meal_changed: 409,
+  no_ingredients: 422, daily_limit: 429, recipe_limit: 429, server_error: 500, bad_reply: 502, groq_busy: 503,
 };
 export type PlanErrorCode = keyof typeof STATUS;
 export const isPlanErrorCode = (text: string): text is PlanErrorCode => Object.hasOwn(STATUS, text);
@@ -31,9 +31,9 @@ export class PlanError extends Error {
 type NewPlan = { household_id: string; budget_centavos: number; days: number; meals: MealName[] };
 export type PlanRequest = NewPlan | { swap_meal_id: string };
 
-const isUuid = (value: unknown): value is string =>
+export const isUuid = (value: unknown): value is string =>
   typeof value === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
-const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
+export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
 // The most that the budget box accepts. It also fits a Postgres integer.
 const MAX_BUDGET = 999_999_999;
 
@@ -79,6 +79,12 @@ export type Plan = {
 // For the prompt only. Money is added up in centavos.
 const pesos = (centavos: number) => `₱${(centavos / 100).toFixed(2)}`;
 const MAX_QTY = 100_000;
+
+/** The grocery rows to save, with where each price came from. */
+export const groceryList = (items: ReturnType<typeof planCost>['items'], priced: PricedIngredient[]): Plan['groceries'] => items.map((item) => {
+  const { label, date } = priced.find((i) => i.id === item.ingredient_id)!.price;
+  return { ...item, price_label: label, price_date: date };
+});
 
 const slotKey = ({ day, meal }: Slot) => `day${day}_${meal}`;
 
@@ -180,7 +186,6 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
   const priced = allowedIngredients(ingredients, { ...setup, dislikes: [] }, official, household);
   if (mealProblems(kept, priced, setup.allergies).length) throw new PlanError('setup_changed');
   const cost = (meals: PlanMeal[]) => planCost(meals, priced, pantry, budget_centavos);
-  const prices = new Map(priced.map((i) => [i.id, i.price]));
 
   let first: Plan | undefined;
   let feedback = '';
@@ -206,13 +211,7 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
       continue;
     }
     const { items, total_centavos, over_by_centavos } = cost([...kept, ...good]);
-    const plan = {
-      meals: good, total_centavos,
-      groceries: items.map((item) => {
-        const { label, date } = prices.get(item.ingredient_id)!;
-        return { ...item, price_label: label, price_date: date };
-      }),
-    };
+    const plan = { meals: good, total_centavos, groceries: groceryList(items, priced) };
     if (!over_by_centavos) return plan;
     first ??= plan;
     good = [];
@@ -227,7 +226,7 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
 const MAX_LIMIT_WAIT = 14;
 
 /** One signal for both tries, so the whole request ends before the phone stops waiting. */
-export const askGroq = (key: string, signal: AbortSignal, send: typeof fetch = fetch): Ask => async (request) => {
+export const askGroq = (key: string, signal: AbortSignal, send: typeof fetch = fetch) => async (request: object): Promise<string> => {
   const post = () => send('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
