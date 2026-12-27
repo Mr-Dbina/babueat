@@ -19,7 +19,7 @@ const store: Store = {
     const [plan, dish] = await Promise.all([
       loadCurrentPlan(household_id),
       'dish_id' in request
-        ? db.from('dishes').select('id, name, steps, cut_note, dish_ingredients(ingredient_id, qty, cut_qty, scaled_qty)').eq('id', request.dish_id).maybeSingle()
+        ? db.from('dishes').select('id, name, steps, cut_note, equipment, dish_ingredients(ingredient_id, qty, cut_qty, scaled_qty)').eq('id', request.dish_id).maybeSingle()
         : null,
     ]);
     if (dish?.error) must(dish);

@@ -1,13 +1,14 @@
 // TEST-2: one household cannot read or change another's data. Uses the live project in .env.local.
 // Run: npm run test:rls
 // It needs the three functions on the server, and does not use Groq.
-// `-- --plan` runs only one real plan for 1 day. `-- --live` runs only one real plan for 1 day, one recipe and one swap with Groq. `-- --plans` does it for 1, 3 and 7 days.
+// `-- --plan` runs only one real plan for 1 day, and `-- --week` only one for 7 days, both with targets. `-- --live` runs only one real plan for 1 day, one recipe and one swap with Groq. `-- --plans` does it for 1, 3 and 7 days.
 // Every rule is tested as a signed-in user or as nobody. The secret key makes and deletes the test accounts,
 // tries bad and duplicate prices, and calls the database functions that only the server may use.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
-import { ALLERGENS } from '../supabase/functions/_shared/budget.ts';
+import { ALLERGENS, choosePrice, type Region } from '../supabase/functions/_shared/budget.ts';
+import { dayMatch, type DayMeal } from '../supabase/functions/_shared/match.ts';
 import { readCatalog } from './build_seed.ts';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -129,7 +130,13 @@ async function run() {
   const ticked = await a.db.from('grocery_items').update({ ticked: true }).eq('plan_id', planA).select();
   check('A ticks groceries', !ticked.error && ticked.data?.length === 2, ticked.error ?? '');
 
+  const eaten = await a.db.from('plan_meals').update({ eaten_at: '2026-12-27T04:00:00Z' }).eq('plan_id', planA).select('id');
+  check('A marks the meals of the current plan as eaten', !eaten.error && eaten.data?.length === 2, eaten);
+
   console.log('\nOnly the server writes plans and prices');
+  for (const change of [
+    { ingredients: [] }, { dish_id: 'grilled-bangus' }, { is_cut: true }, { servings: 2 }, { steps: ['x'] }, { day: 2 }, { meal: 'snack' }, { eaten_at: null, dish: 'Other dish' },
+  ]) refused(`A changes ${Object.keys(change).join(' and ')} of a meal`, await a.db.from('plan_meals').update(change).eq('plan_id', planA), DENIED);
   for (const [table, row, change] of sampleRows(a.household, planA).filter(([table]) => !MEMBER_WRITES.includes(table))) {
     refused(`A adds to their own ${table}`, await a.db.from(table).insert(row), DENIED);
     refused(`A changes their own ${table}`, await a.db.from(table).update(change).eq('household_id', a.household), DENIED);
@@ -170,6 +177,8 @@ async function run() {
   refused('the server saves 2 people', await admin.from('households').update({ people: 2 }).eq('id', a.household), BAD_VALUE);
   refused('a region that does not exist', await a.db.from('households').update({ region: 'MARS' }).eq('id', a.household), BAD_VALUE);
   noRows("B changes A's setup", await b.db.from('households').update({ region: 'CAR' }).eq('id', a.household).select());
+  noRows("B marks A's meal as eaten", await b.db.from('plan_meals').update({ eaten_at: null }).eq('household_id', a.household).select());
+  refused('nobody marks a meal as eaten', await nobody.from('plan_meals').update({ eaten_at: null }).eq('household_id', a.household), DENIED);
   noRows("B ticks A's groceries", await b.db.from('grocery_items').update({ ticked: false }).eq('household_id', a.household).select());
 
   console.log('\nHouseholds and memberships change only through the functions');
@@ -231,6 +240,8 @@ async function savingPlans() {
   const second: string = must('second plan', await save(household, newPlan()));
   const now = await current();
   check('a new plan replaces the old one', now.length === 1 && now[0].id === second, now);
+  const eat = (plan: string) => db.from('plan_meals').update({ eaten_at: '2026-12-27T04:00:00+00:00' }).eq('plan_id', plan).select('id');
+  must('both meals are eaten', await eat(second));
 
   must('tick', await db.from('grocery_items').update({ ticked: true }).eq('plan_id', second).select());
   const meals = must('read meals', await db.from('plan_meals').select().eq('plan_id', second).order('meal'));
@@ -239,7 +250,8 @@ async function savingPlans() {
   const swap = await save(household, swapped, lunch.id);
   check('a swap keeps the same plan', !swap.error && swap.data === second && (await current())[0].total_centavos === 3700, swap);
   const after = must('read meals', await db.from('plan_meals').select().eq('plan_id', second).order('meal'));
-  check('a swap changes only that meal', isDeepStrictEqual(after, meals.map((m) => (m === lunch ? { ...m, ...swapped.meals[0] } : m))), after);
+  check('a swap changes only that meal', isDeepStrictEqual(after, meals.map((m) => (m === lunch ? { ...m, ...swapped.meals[0], eaten_at: null } : m))), after);
+  check('a swap clears Eaten of that meal only', after.every((m) => (m.eaten_at === null) === (m.id === lunch.id)), after);
   const list = await groceries(second);
   check('a tick stays only where the amount is the same', isDeepStrictEqual(list, [
     { ingredient_id: 'egg-medium', buy_qty: 3, ticked: false }, { ingredient_id: 'rice-regular', buy_qty: 200, ticked: true },
@@ -275,6 +287,7 @@ async function savingPlans() {
     taps.every((t) => !t.error || t.error.message === 'already_running'), taps);
   const request = taps.find((t) => !t.error)?.data;
   must('save', await admin.rpc('save_plan', { request, new_plan: newPlan() }));
+  noRows('a meal of a replaced plan is marked as eaten', await eat(second));
   refused('one request saves a second plan', await admin.rpc('save_plan', { request, new_plan: newPlan() }), RAISED);
 
   const pricing: string = must('start a price', await start(household, 'price'));
@@ -467,7 +480,7 @@ async function gymMeals() {
   refused('a shared food with macros and no source', await admin.from('ingredients').update({ macro_source: null }).eq('id', 'oats'), BAD_VALUE);
 
   const plan: string = must('a plan', await save(household, newPlan()));
-  const read = async () => must('read the plan', await db.from('plan_meals').select('id, meal, dish, ingredients, dish_id, is_cut').eq('plan_id', plan).order('meal'));
+  const read = async () => must('read the plan', await db.from('plan_meals').select('id, meal, dish, ingredients, dish_id, is_cut, eaten_at').eq('plan_id', plan).order('meal'));
   const lunch = (await read()).find((m) => m.meal === 'lunch')!;
   check('a normal meal has no gym meal', lunch.dish_id === null && lunch.is_cut === false, lunch);
   const now = async () => (await read()).find((m) => m.id === lunch.id)!;
@@ -498,10 +511,23 @@ async function gymMeals() {
 
   const regular = await pick('shrimp-kalabasa-gata');
   const before = await now();
+  must('eat it', await db.from('plan_meals').update({ eaten_at: new Date().toISOString() }).eq('id', lunch.id).select('id'));
   const cut = await pick('shrimp-kalabasa-gata', true);
   const after = await now();
   check('the cut version changes the amounts of the same meal', !regular.code && !cut.code && !before.is_cut && after.is_cut && after.dish_id === before.dish_id &&
     amount(before, 'rice-regular') === 78 && amount(after, 'rice-regular') === 43 && amount(after, 'shrimp') === amount(before, 'shrimp'), { regular, cut, before, after });
+
+  check('changing the version clears Eaten', after.eaten_at === null, after);
+
+  for (const [appliances, dish, expected] of [
+    [['rice-cooker'], 'beef-bistek', 'dish_equipment'], [['microwave'], 'grilled-bangus', 'dish_equipment'], [['refrigerator'], 'beef-bistek', 'dish_equipment'],
+    [['induction-cooker', 'oven'], 'tortang-talong-beef', 'dish_equipment'], [['induction-cooker', 'baking-oven'], 'tortang-talong-beef', null],
+    [['rice-cooker'], 'overnight-oats-yogurt', null], [['stove'], 'shrimp-kalabasa-gata', null],
+  ] as [string[], string, string | null][]) {
+    must('the kitchen', await set({ appliances }));
+    const tried = await pick(dish);
+    check(`${expected ? 'blocked: ' : ''}${dish} with only ${appliances.join(' and ')}`, tried.code === expected && ((await now()).dish_id === dish) === !expected, tried);
+  }
 
   must('a shellfish allergy', await set({ allergies: ['shellfish'] }));
   const recipeNow = await invoke(db, 'get-recipe', { meal_id: lunch.id });
@@ -530,12 +556,31 @@ async function gymMeals() {
   check('a normal swap clears the gym meal', normal.dish_id === null && normal.is_cut === false && normal.dish === 'Test dish', normal);
 }
 
+const TARGETS = { target_kcal: 2500, target_protein_g: 156, target_carbs_g: 300, target_fat_g: 75 };
+/** Prints each day against its targets, with the numbers that the app shows. */
+function showMatch(plan: { budget_centavos: number; plan_meals: object[] }) {
+  const { ingredients, official_prices, price_sources } = readCatalog();
+  const official = official_prices.map((p) => {
+    const { area, report_date } = price_sources.find((s) => s.id === p.price_source_id)!;
+    return { ...p, area: area as Region, report_date };
+  });
+  const foods = ingredients.map((i) => ({ ...i, price: choosePrice(i, 'NCR', official, []) }));
+  const meals = plan.plan_meals as DayMeal[];
+  for (const day of [...new Set(meals.map((m) => m.day))].sort()) {
+    const { targets, total, short } = dayMatch(day, meals, { foods, pantry: [], budget_centavos: plan.budget_centavos, targets: TARGETS, people: 1 })!;
+    const off = (100 * (total.kcal / targets.target_kcal! - 1)).toFixed(1);
+    console.log(`      day ${day}: ${total.atLeast ? 'at least ' : ''}${Math.round(total.kcal)} of ${targets.target_kcal} kcal (${off}%), ${Math.round(total.protein_g)} of ${targets.target_protein_g} g protein, ` +
+      `${Math.round(total.carbs_g)} of ${targets.target_carbs_g} g carbs, ${Math.round(total.fat_g)} of ${targets.target_fat_g} g fat. ${short ? JSON.stringify(short) : 'Fits.'}`);
+  }
+}
+
 /** Real plans from Groq. Its free plan allows 8,000 tokens a minute, so it waits between plans. */
 async function realPlans() {
-  const one = process.argv.includes('--plan');
+  const week = process.argv.includes('--week');
+  const one = week || process.argv.includes('--plan');
   const live = one || process.argv.includes('--live');
   const { db, household } = await newMember('plans');
-  must('setup', await db.from('households').update({ appliances: ['stove'], allergies: ['egg', 'garlic', 'other:ginger'] }).eq('id', household).select());
+  must('setup', await db.from('households').update({ appliances: ['stove'], allergies: ['egg', 'garlic', 'other:ginger'], ...TARGETS }).eq('id', household).select());
   const ask = async (body: Row) => {
     const began = Date.now();
     const { error } = await db.functions.invoke('generate-plan', { body });
@@ -547,7 +592,7 @@ async function realPlans() {
   const wait = () => new Promise((resolve) => setTimeout(resolve, Number(process.env.GROQ_PAUSE ?? 62_000)));
 
   console.log('\nReal plans');
-  for (const days of live ? [1] : [1, 3, 7]) {
+  for (const days of week ? [7] : live ? [1] : [1, 3, 7]) {
     const { ok, detail } = await ask({ household_id: household, budget_centavos: days * 40000, days, meals: ['breakfast', 'lunch', 'dinner'] });
     check(`a plan for ${days} days, ${detail}`, ok);
     if (ok) {
@@ -555,6 +600,7 @@ async function realPlans() {
       const sum = plan.grocery_items.reduce((total, g) => total + g.cost_centavos, 0);
       check(`${days * 3} meals, total ${plan.total_centavos} of ${plan.budget_centavos} centavos`, plan.plan_meals.length === days * 3 && sum === plan.total_centavos);
       for (const m of plan.plan_meals.slice(0, 3)) console.log(`      day ${m.day} ${m.meal}: ${m.dish}`);
+      showMatch(plan);
       const used = plan.plan_meals.flatMap((m) => [m.dish, ...m.ingredients.map((i: { ingredient_id: string }) => i.ingredient_id)]).join(', ');
       check('no egg, garlic or ginger in it', !/egg(?!plant)|garlic|ginger/i.test(used), used);
     }
@@ -596,7 +642,7 @@ async function cleanUp() {
 
 try {
   // Each part has its own households, so they run at the same time.
-  const groqOnly = process.argv.includes('--live') || process.argv.includes('--plan');
+  const groqOnly = ['--live', '--plan', '--week'].some((flag) => process.argv.includes(flag));
   const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, firstOpen, ownFoods, gymMeals];
   if (process.argv.includes('--plans') || groqOnly) parts.push(realPlans);
   for (const part of await Promise.allSettled(parts.map((start) => start()))) {

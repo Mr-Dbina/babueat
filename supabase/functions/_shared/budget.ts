@@ -1,5 +1,7 @@
 // Decides which ingredients are safe and priced, and what a plan really costs.
 // Rules COST-1 to COST-5 in docs/BLUEPRINT.md. Money is whole centavos.
+import type { MacroFood } from './macros.ts';
+
 /** The regions of the Philippines. The same list as private.known_region in the database. */
 export const REGION_NAMES = {
   NCR: 'Metro Manila', CAR: 'Cordillera', ILOCOS: 'Ilocos', CAGAYAN_VALLEY: 'Cagayan Valley', CENTRAL_LUZON: 'Central Luzon',
@@ -17,7 +19,8 @@ export type Ingredient = {
   allergens: string[];
   /** How much of 100 g as bought is left without bone, shell or peel. Null when it is not known. */
   edible_pct?: number | null;
-};
+  food_group?: string;
+} & Omit<MacroFood, 'id'>;
 export type OfficialPrice = {
   ingredient_id: string;
   area: Region;

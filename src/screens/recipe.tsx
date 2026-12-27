@@ -4,31 +4,36 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Awning } from '@/components/awning';
 import { Button } from '@/components/button';
+import { EatenToggle } from '@/components/eaten';
 import { Press } from '@/components/press';
 import { Skeleton, SkeletonGroup } from '@/components/skeleton';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
+import { useAccount } from '@/hooks/use-account';
+import { useEaten } from '@/hooks/use-eaten';
 import { useLoad } from '@/hooks/use-load';
 import { useSubmit } from '@/hooks/use-submit';
 import { LoadingScreen, NotUpdated, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
+import { equipmentLines, withEaten } from '@/utils/eaten';
 import { loadFoods } from '@/utils/ingredients';
 import { addMacros, fiberLine, macroLine } from '@/utils/macros';
 import { problemText } from '@/utils/messages';
 import { mealLabel, requestPlan, requestRecipe } from '@/utils/plan';
 import { formatQty } from '@/utils/plan-draft';
 import { supabase } from '@/utils/supabase';
+import { missingEquipment } from '../../supabase/functions/_shared/dish.ts';
 
 async function loadMeal(mealId: string) {
   const [foods, meal] = await Promise.all([
     loadFoods(),
-    supabase.from('plan_meals').select('day, meal, dish, ingredients, servings, dish_id, is_cut').eq('id', mealId).maybeSingle(),
+    supabase.from('plan_meals').select('id, day, meal, dish, ingredients, servings, dish_id, is_cut, eaten_at').eq('id', mealId).maybeSingle(),
   ]);
   if (meal.error) throw new Error(problemText(meal.error));
   if (!meal.data) throw new Error(problemText({ code: 'not_found' }));
   const { dish_id } = meal.data;
   if (!dish_id) return { foods, meal: meal.data, gym: null };
-  const gym = await supabase.from('dishes').select('id, cut_note').eq('id', dish_id).single();
+  const gym = await supabase.from('dishes').select('id, cut_note, equipment').eq('id', dish_id).single();
   if (gym.error) throw new Error(problemText(gym.error));
   return { foods, meal: meal.data, gym: gym.data };
 }
@@ -39,7 +44,9 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
   const { bottom } = useSafeAreaInsets();
   const toast = useToast();
   const { busy, error, submit } = useSubmit();
-  const { data, problem, stale, retry, reload } = useLoad(useCallback(() => loadMeal(mealId), [mealId]));
+  const { active } = useAccount();
+  const { data, problem, stale, retry, reload, setData } = useLoad(useCallback(() => loadMeal(mealId), [mealId]));
+  const { pending, mark } = useEaten((_, eaten_at) => setData((now) => ({ ...now, meal: { ...now.meal, eaten_at } })), reload);
   const recipe = useLoad(useCallback(() => requestRecipe(supabase.functions, mealId), [mealId]));
   const back = <Button variant="link" label="Back to plan" onPress={() => router.dismissTo('/plan')} />;
 
@@ -61,6 +68,8 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
   // Changing the version of a gym meal keeps its dish and steps, and changes the amounts.
   const { gym } = data;
   const { dish, servings, ingredients } = gym && (!recipe.data || recipe.data.dish === data.meal.dish) ? data.meal : recipe.data ?? data.meal;
+  const [{ eaten }] = withEaten([data.meal], pending);
+  const missing = gym && active ? equipmentLines(missingEquipment(gym, active.appliances)) : [];
   const total = addMacros([{ ingredients, servings }], data.foods);
 
   function change(dish_id: string, is_cut: boolean) {
@@ -81,6 +90,7 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
           {!!gym && <Txt weight="bold" color={colors.deep} style={styles.tag}>Gym meal</Txt>}
         </View>
         {stale && <NotUpdated />}
+        <EatenToggle dish={data.meal.dish} eaten={eaten} disabled={!!busy} onChange={(next) => mark(data.meal, next)} />
         <View style={styles.card}>
           <Txt weight="black" size={20} accessibilityRole="header">Nutrition for one person</Txt>
           <Txt weight="bold" color={colors.deep}>{macroLine(total)}</Txt>
@@ -107,7 +117,7 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
                   );
                 })}
               </View>
-              <Txt size={14} color={colors.mute}>Cut version: {gym.cut_note} Changing it adds up your groceries again.</Txt>
+              <Txt size={14} color={colors.mute}>Cut version: {gym.cut_note} Changing it adds up your groceries again and clears Eaten.</Txt>
               {!!error && <Txt weight="bold" color={colors.danger} accessibilityLiveRegion="polite">{error}</Txt>}
             </>
           )}
@@ -130,6 +140,8 @@ export function RecipeScreen({ mealId }: { mealId: string }) {
         </View>
         <View style={styles.card}>
           <Txt weight="black" size={20} accessibilityRole="header">Steps</Txt>
+          {!!gym && !missing.length && equipmentLines(gym.equipment).map((line) => <Txt key={line} size={14} color={colors.mute}>{line}</Txt>)}
+          {missing.map((line) => <Txt key={line} weight="bold" color={colors.danger}>{line}. It is not in your setup.</Txt>)}
           {recipe.data ? recipe.data.steps.map((step, i) => (
             <View key={i} accessible style={styles.step}>
               <Txt weight="black" size={20} color={colors.deep} style={styles.number}>{i + 1}</Txt>

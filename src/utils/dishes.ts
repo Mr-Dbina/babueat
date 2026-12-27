@@ -8,7 +8,7 @@ export type GymMeal = Database['public']['Tables']['dishes']['Row'] & { dish_ing
 /** The fixed gym meals, which every account can read. */
 export async function loadDishes(): Promise<GymMeal[]> {
   const [dishes, rows] = await Promise.all([
-    supabase.from('dishes').select('id, name, category, minutes, steps, cut_note, source').order('name'),
+    supabase.from('dishes').select('id, name, category, minutes, steps, cut_note, equipment, source').order('name'),
     supabase.from('dish_ingredients').select('dish_id, ingredient_id, qty, cut_qty, scaled_qty'),
   ]);
   if (dishes.error) throw new Error(problemText(dishes.error));

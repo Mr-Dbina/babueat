@@ -48,6 +48,8 @@ export type Database = {
         minutes: number | null;
         steps: string[];
         cut_note: string | null;
+        /** IDs of APPLIANCES in src/utils/setup.ts. The kitchen needs one from each group. */
+        equipment: string[][];
         source: string;
       }>;
       dish_ingredients: ServerTable<Required<DishIngredient> & { dish_id: string }>;
@@ -114,7 +116,9 @@ export type Database = {
         /** Null for a meal from Groq. */
         dish_id: string | null;
         is_cut: boolean;
-      }>;
+        /** Null until the user marks it. A swap makes it null again. */
+        eaten_at: string | null;
+      }, { eaten_at: string | null }>;
       grocery_items: ServerTable<{
         plan_id: string;
         household_id: string;

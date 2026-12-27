@@ -51,7 +51,7 @@ Filled from the project template and sized for a small app with one person per a
 | US-10 | P0 | Get prices for where the phone is | The region comes from the phone's location, and the app works without it |
 | US-11 | P0 | Add a food that is not listed, and price any food without an official price | Only that account sees the food; new plans use it after it has a price |
 | US-12 | P1 | Set daily calories, with protein, fat and carbs for gym users | Targets are saved and can be edited; New plan and Plan show them; 24 gym meals can be picked |
-| US-13 | P1 | Get plans that match the targets, and tap Eaten | Phase 12 |
+| US-13 | P1 | Get plans that match the targets, and tap Eaten | Portions are fitted to the daily targets, a day that misses them says why, and meals can be marked as eaten |
 
 ### Quality targets
 
@@ -92,10 +92,10 @@ Android app (Expo) --HTTPS--> Supabase: login, Postgres
 2. Remove ingredients that are unsafe, disliked or have no price.
 3. Groq picks dishes using only the remaining ingredient IDs.
 4. Code rejects unknown IDs, checks allergens again and adds up the cost.
-5. If over budget, ask Groq once more with the exact excess. If still over, show the shortfall.
+5. If over budget, ask Groq once more with the exact excess. If still over, show the shortfall. With daily targets, code then fits the portions to them within the budget.
 6. Save the plan and grocery list together, or save nothing.
 
-Groq never supplies a price or a total. Picking a gym meal does not use Groq: its ingredients and steps are fixed, and code checks them against the allergies and dislikes.
+Groq never supplies a price or a total. Picking a gym meal does not use Groq: its ingredients and steps are fixed, and code checks them against the allergies, the dislikes and the equipment.
 
 ### Cost rules
 
@@ -111,7 +111,7 @@ Groq never supplies a price or a total. Picking a gym meal does not use Groq: it
 
 | ID | Name | Input | Output | Errors |
 |---|---|---|---|---|
-| API-1 | `generate-plan` | budget, days, meals; or a meal to swap; or a meal to swap, a gym meal and its version | saved plan ID | not signed in, invalid input, not found, already running, setup changed, gym meal blocked by an allergy or dislike, daily limit reached, Groq busy, bad reply, no usable ingredients |
+| API-1 | `generate-plan` | budget, days, meals; or a meal to swap; or a meal to swap, a gym meal and its version | saved plan ID | not signed in, invalid input, not found, already running, setup changed, gym meal blocked by an allergy, a dislike or missing equipment, daily limit reached, Groq busy, bad reply, no usable ingredients |
 | API-2 | `get-recipe` | plan meal ID | dish, servings, ingredients and steps; the steps are saved after the first request | not signed in, invalid input, not found, setup changed, meal changed, daily recipe limit reached, Groq busy, bad reply |
 | API-3 | `save-price` | household, ingredient, price paid, amount bought | the plan's new total, or nothing without a plan | not signed in, invalid input, not found, already running, setup changed |
 
@@ -123,7 +123,7 @@ Groq never supplies a price or a total. Picking a gym meal does not use Groq: it
 | SEC-2 | Groq key leak | Supabase secret only |
 | SEC-3 | Withdrawn in phase 10: guessing invite codes | There are no codes, and nobody can join another account's record |
 | SEC-4 | Using up the Groq quota | 10 requests per account per Manila day, new plans and swaps together, and one at a time. Picking a gym meal does not use Groq or count. 30 new recipes per account per Manila day |
-| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Groq gets the ID of an own food in a plan request, made only of letters, numbers and dashes, not its typed name. Only the server writes plans and prices; in a plan, the user can change nothing but `ticked` |
+| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Groq gets the ID of an own food in a plan request, made only of letters, numbers and dashes, not its typed name. Only the server writes plans and prices; in a plan, the user can change nothing but `ticked`, and `eaten_at` in the current plan |
 | SEC-6 | Location privacy | Approximate location only, while the app is open. The phone looks up the place name. Only the region is saved |
 
 ---
@@ -192,13 +192,13 @@ Money columns end in `_centavos` and are integers.
 | `households` | the private record of one account: region, appliances, diet, allergies, dislikes, goal, body weight and daily targets. `people` is always 1 | its account |
 | `household_members` | which record belongs to which account, one each | its account |
 | `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens, calories, macros and fiber when known, with their source, `edible_pct`, `household_id` for an own food | shared foods: everyone signed in, read only; own foods: their account can add and delete |
-| `dishes`, `dish_ingredients` | the 24 gym meals: steps, cut version, and amounts for one person | everyone signed in, read only |
+| `dishes`, `dish_ingredients` | the 24 gym meals: steps, cut version, equipment, and amounts for one person | everyone signed in, read only |
 | `price_sources` | name, area, report date, link | everyone signed in, read only |
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
 | `household_prices` | ingredient, region, price paid, quantity it bought, date | members, read only |
 | `pantry_items` | food at home | members |
 | `plans` | budget, days, total, status | members, read only |
-| `plan_meals` | day, meal, dish, servings, ingredients, steps, and the gym meal it came from | members, read only |
+| `plan_meals` | day, meal, dish, servings, ingredients, steps, the gym meal it came from, and when it was eaten | members; they can change only `eaten_at`, and only in the current plan |
 | `grocery_items` | ingredient, quantity, cost, price source, ticked | members; they can change only `ticked` |
 | `plan_requests` | one row for each new plan, swap, new recipe or saved price or picked gym meal, for the daily limits and the lock | server only |
 
@@ -238,7 +238,7 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open: `generate-plan` version 7, `get-recipe` version 2 and `save-price` version 2 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 143 of 143, TEST-2 passes 219 of 219, and the user confirmed all 13 phone checks on a Redmi Note 11 in Expo Go | | Done |
 | 10 | One person, location, more foods | Private account, region from the phone, 256 foods, own foods | US-3, US-9 to US-11, SEC-1, SEC-6 | `npm test` passes 154 of 154, TEST-2 with the live Groq checks passes 238 of 238, `generate-plan` version 10, `get-recipe` version 4 and `save-price` version 4 are live on `hfgrwayzvkekjvaoqoxr`, and all 5 phone checks pass on a Redmi Note 11 | | Done |
 | 11 | Gym meals, macros and daily targets | 24 research-backed bodybuilding meals, sourced macros for 247 of 260 foods, goal, weight and daily targets in Setup. The first scope, 307 Filipino dishes, is deferred until their licence is clear | US-12 | Targets are saved and can be edited: migration `20261230100000_dishes_macros_targets.sql` is applied, `generate-plan` version 11, `get-recipe` version 5 and `save-price` version 5 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 189 of 189, TEST-2 passes 265 of 265, and all 9 phone checks pass on a Redmi Note 11 | | Done |
-| 12 | Matching plans and Eaten | Plans that meet the targets, a food log | US-13 | Calories within 5% when prices and budget allow it, and an honest shortfall when not | | Planned |
+| 12 | Matching plans and Eaten | Plans that meet the targets, a food log | US-13 | Calories within 5% when prices and budget allow it, and an honest shortfall when not: a live plan for 1 day was 1.4% under its calories. **A live plan for 7 days is not proven yet**, because Groq's daily limit was reached. Migration `20261231100000_eaten_and_equipment.sql` is applied, `generate-plan` version 13, `get-recipe` version 7 and `save-price` version 7 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 229 of 229, TEST-2 passes 286 of 286, and all 7 phone checks pass on a Redmi Note 11 | | Done, except the live 7-day check |
 | 13 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-13 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | Planned |
 
 Two defaults were approved in phase 6:
@@ -452,6 +452,67 @@ Known limits after phase 11:
 - Canned tuna uses USDA numbers, not a Philippine label.
 - Google login still waits for the dashboard settings listed after phase 10.
 - No regional price report is loaded (A9), and the allergen tags on packaged food are still broad estimates (A10).
+
+Phase 12 fitted plans to the daily targets, added Eaten, and checks gym meals against the cooking equipment. Migration `20261231100000_eaten_and_equipment.sql` is applied to the hosted project, after all 9 migrations passed on a local Postgres. It adds `plan_meals.eaten_at`, which only the owner can change and only in the current plan, and `dishes.equipment`. `save_plan` now clears `eaten_at` when a meal is swapped. All three functions were deployed again, because all three contain `plan.ts`.
+
+Decisions in phase 12:
+
+1. Shares of the daily targets are 25% for breakfast, 35% for lunch, 30% for dinner and 10% for a snack. Three meals without a snack aim at 90%.
+2. Code, not Groq, changes the portions. Calories come first, within 5%, then protein. Carbs and fat are a best effort. The budget is never passed to reach a target, and a day that misses its targets says why.
+3. A 7-day request with targets offers Groq 50 foods, not 80, because of its limit of 8,000 tokens a minute.
+4. Only `water`, `tap water`, `drinking water`, `ice` and `ice cubes` are dropped from Groq's answer. Coconut water and water spinach are still checked, and a meal of only water is refused.
+5. `scripts/tag_equipment.ts` tagged all 24 gym meals. 18 need heat: a stove, an induction cooker or charcoal. Chicken inasal and Grilled bangus need something to grill on and a way to cook rice. Tortang talong with beef needs something to roast the eggplant on and something to fry on. Overnight oats, Milk oat banana shake and Greek yogurt night bowl need nothing. The Oven toaster (`oven`) is in no group, Oven is `baking-oven`, and an old saved `fridge` is ignored.
+6. The 260 foods, 139 official prices and 182 dish ingredients did not change.
+
+Size of a request to Groq for 3 meals a day, in tokens:
+
+| Request | Estimated prompt | Measured prompt + answer |
+|---|---|---|
+| 1 day | 2,262 | 2,420 + 815; the retry 2,277 + 1,462 |
+| 7 days | 2,064 | 3,257 + 2,520, so 5,777 in total. This fits the 8,000 a minute once. A retry in the same minute may not fit |
+
+Live plans in phase 12:
+
+| Request | Result | Time |
+|---|---|---|
+| 1 day, 3 meals, before the water fix | Saved, ₱396.38 of ₱400, no shortfall: 2,218 of 2,250 kcal (1.4% under), 140 of 140 g protein, 306 of 270 g carbs, 47 of 68 g fat | 5.8 s |
+| 7 days, 3 meals | **Failed, nothing saved.** Groq's daily limit was reached: `Limit 200000, Used 196932, Requested 3719`. Not tested again | 6.9 s |
+
+Still to do: run `npm run test:rls -- --week` after Groq's daily limit resets. Until it passes, a live 7-day plan with targets is not proven.
+
+Results in phase 12:
+
+| Check | Result |
+|---|---|
+| `npm test` | 229 of 229 |
+| `npm run typecheck`, `npm run lint` | Pass |
+| `deno check` | 3 of 3 functions |
+| TEST-2, `npm run test:rls` | 286 of 286 in the last two full runs. An earlier run had 285 of 286, with one gateway error on "nobody picks" that was not explained |
+| `npx expo export -p android` | Pass |
+| Secret scan | 157 source files and 71 bundle files, 0 found |
+| Phone checks on the Redmi Note 11 | 7 of 7, confirmed by the user |
+
+The phone checks covered:
+
+1. New plan: the share of the daily targets for the chosen meals.
+2. Plans for 1 day, with the note about a shortfall.
+3. Eaten: the button, the bar of the day, and the same state in the recipe.
+4. Offline: Eaten goes back.
+5. A swap clears Eaten.
+6. Equipment: with only a rice cooker, Beef bistek is blocked and Overnight oats is allowed.
+7. The new controls with a large font and TalkBack.
+
+No test accounts remain on the hosted project, and no package was added.
+
+Known limits after phase 12:
+
+- A live 7-day plan with targets is not proven yet, as described above.
+- The gateway error on "nobody picks" happened once and has no known cause. Check the function logs if it returns.
+- A small budget, the largest portion of each food and the fixed amounts of gym meals can keep a day below its targets. The app then shows the shortfall.
+- Switching a gym meal between Regular and Cut clears Eaten.
+- Setup has no Blender option, so Milk oat banana shake is never blocked.
+- Google login still waits for the dashboard settings listed after phase 10. It must work before the APK is checked in phase 13.
+- Still open from earlier phases: PhilFCT for missing macros, Philippine labels for canned tuna, DA Region 5 prices for Bicol (A9), broad allergen tags (A10), and single sources for some `edible_pct` values.
 
 Phase 13 installs the APK directly. The Play Store is not part of v1.
 

@@ -35,8 +35,8 @@ test('NFR-5: control outlines, icons and ticks are at least 3:1', () => {
     ['deep', 'white'], ['deep', 'paper'], ['deep', 'bg'],
     // The box of a field with an error, the error card, and the Remove icon.
     ['danger', 'white'], ['danger', 'paper'], ['danger', 'bg'],
-    // The filled part of the slider against the rest, and icons on buttons and lists.
-    ['leaf', 'line'], ['ink', 'white'], ['ink', 'paper'], ['mute', 'paper'],
+    // The filled part of the slider and of the Eaten bar against the rest, and icons on buttons and lists.
+    ['leaf', 'line'], ['leaf', 'white'], ['ink', 'white'], ['ink', 'paper'], ['mute', 'paper'],
   ];
   for (const [shape, surface] of pairs) {
     const ratio = contrast(colors[shape], colors[surface]);

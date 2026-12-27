@@ -21,7 +21,7 @@ function wholeNumber(text: string, where: string) {
 }
 
 type DishFile = {
-  id: string; name: string; category: string; minutes: number; steps: string[]; cut_note: string | null; source: string;
+  id: string; name: string; category: string; minutes: number; steps: string[]; cut_note: string | null; equipment: string[][]; source: string;
   /** What the PDF says for 80 kg. Only the tests use it. */
   pdf_80kg: Record<'kcal' | 'protein_g' | 'carbs_g' | 'fat_g' | 'fiber_g', number>;
   ingredients: DishIngredient[];
@@ -64,13 +64,14 @@ export function readCatalog() {
     price_centavos: wholeNumber(r.price_centavos, r.ingredient_id),
   }));
   const file = readDishFile();
-  const dishes = file.map(({ id, name, category, minutes, steps, cut_note, source }) => ({ id, name, category, minutes, steps, cut_note, source }));
+  const dishes = file.map(({ id, name, category, minutes, steps, cut_note, equipment, source }) =>
+    ({ id, name, category, minutes, steps, cut_note, equipment, source }));
   const dish_ingredients = file.flatMap((d) => d.ingredients.map(({ ingredient_id, qty, cut_qty = null, scaled_qty = null }) =>
     ({ dish_id: d.id, ingredient_id, qty, cut_qty, scaled_qty })));
   return { ingredients, price_sources, official_prices, dishes, dish_ingredients };
 }
 
-type Value = string | number | boolean | null | string[] | number[];
+type Value = string | number | boolean | null | string[] | number[] | string[][];
 const text = (value: string) => `'${value.replaceAll("'", "''")}'`;
 const sql = (value: Value): string => {
   if (value === null) return 'null';
@@ -80,10 +81,11 @@ const sql = (value: Value): string => {
 };
 
 function upsert(table: string, key: string[], list: Record<string, Value>[]) {
+  // `equipment` is the only jsonb column.
   const columns = Object.keys(list[0]);
   const updates = columns.filter((c) => !key.includes(c)).map((c) => `${c} = excluded.${c}`);
   return `insert into public.${table} (${columns.join(', ')}) values
-${list.map((row) => `  (${columns.map((c) => sql(row[c])).join(', ')})`).join(',\n')}
+${list.map((row) => `  (${columns.map((c) => (c === 'equipment' ? text(JSON.stringify(row[c])) : sql(row[c]))).join(', ')})`).join(',\n')}
 on conflict (${key.join(', ')}) do update set ${updates.join(', ')};
 `;
 }

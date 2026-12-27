@@ -12,10 +12,11 @@ import type { Household } from '@/hooks/use-account';
 import { useLoad } from '@/hooks/use-load';
 import { colors } from '@/theme';
 import { loadDishes, type GymMeal } from '@/utils/dishes';
+import { equipmentLines } from '@/utils/eaten';
 import type { Food } from '@/utils/ingredients';
 import { addMacros, fiberLine, macroLine } from '@/utils/macros';
 import { formatQty } from '@/utils/plan-draft';
-import { dishMeal, dishProblems } from '../../supabase/functions/_shared/dish.ts';
+import { dishMeal, dishProblems, missingEquipment } from '../../supabase/functions/_shared/dish.ts';
 
 const CATEGORIES = [
   { value: 'breakfast', label: 'Breakfast', icon: 'egg-outline' }, { value: 'chicken', label: 'Chicken', icon: 'food-drumstick-outline' },
@@ -24,7 +25,7 @@ const CATEGORIES = [
 ] as const;
 
 type Props = {
-  /** For the weight, the allergies and the dislikes. */
+  /** For the weight, the allergies, the dislikes and the equipment. */
   household: Household;
   foods: Food[];
   visible: boolean;
@@ -49,7 +50,11 @@ function Meals({ household, foods, onPick }: Omit<Props, 'visible' | 'onClose'>)
   const [chosen, setChosen] = useState<GymMeal | null>(null);
   const amounts = (dish: GymMeal, cut: boolean) => dishMeal(dish, cut, household.body_kg);
   const macros = (dish: GymMeal, cut: boolean) => addMacros([{ ingredients: amounts(dish, cut), servings: 1 }], foods);
-  const blocked = (dish: GymMeal, cut: boolean) => dishProblems(dish, cut, foods, household);
+  /** Why the server would refuse this meal, one line each. */
+  const blocked = (dish: GymMeal, cut: boolean) => {
+    const food = dishProblems(dish, cut, foods, household);
+    return [...(food.length ? [`Not for you: ${food.join(', ')}`] : []), ...equipmentLines(missingEquipment(dish, household.appliances))];
+  };
 
   if (problem) {
     return (
@@ -90,7 +95,7 @@ function Meals({ household, foods, onPick }: Omit<Props, 'visible' | 'onClose'>)
                   }).join(' · ')}
                 </Txt>
                 {why.length > 0
-                  ? <Txt weight="bold" color={colors.danger}>Not for you: {why.join(', ')}</Txt>
+                  ? why.map((line) => <Txt key={line} weight="bold" color={colors.danger}>{line}</Txt>)
                   : <Button label={cut ? 'Use the cut version' : 'Use this meal'} onPress={() => onPick(chosen, cut)} />}
               </View>
             );
@@ -124,28 +129,34 @@ function Meals({ household, foods, onPick }: Omit<Props, 'visible' | 'onClose'>)
         renderItem={({ item: { dish, why } }) => {
           const t = macros(dish, false);
           const line = `${macroLine(t)}${dish.minutes ? ` · ${dish.minutes} min` : ''}`;
-          const off = why.length > 0;
-          return (
-            <Press
-              disabled={off}
-              onPress={() => setChosen(dish)}
-              accessibilityLabel={`${dish.name}. ${line}.${dish.cut_note ? ' Has a cut version.' : ''}${off ? ` Not for you: ${why.join(', ')}` : ''}`}
-              accessibilityHint={off ? undefined : 'Shows the amounts before you pick it'}
-              accessibilityState={{ disabled: off }}
-              style={styles.row}
-            >
-              <View style={styles.grow}>
-                <Txt weight="bold" size={17} color={off ? colors.mute : colors.ink}>{dish.name}</Txt>
-                <Txt size={14} color={colors.mute}>{line}</Txt>
-                {!!dish.cut_note && <Txt size={14} weight="bold" color={off ? colors.mute : colors.deep}>Cut version available</Txt>}
-                {off && <Txt size={14} weight="bold" color={colors.danger}>Not for you: {why.join(', ')}</Txt>}
-              </View>
-              <MaterialCommunityIcons name={off ? 'cancel' : 'chevron-right'} size={24} color={off ? colors.danger : colors.ink} />
-            </Press>
-          );
+          return <GymMealRow name={dish.name} line={line} hasCut={!!dish.cut_note} why={why} onPress={() => setChosen(dish)} />;
         }}
       />
     </>
+  );
+}
+
+type RowProps = { name: string; line: string; hasCut: boolean; /** Why it is blocked. Empty when it can be picked. */ why: string[]; onPress: () => void };
+
+export function GymMealRow({ name, line, hasCut, why, onPress }: RowProps) {
+  const off = why.length > 0;
+  return (
+    <Press
+      disabled={off}
+      onPress={onPress}
+      accessibilityLabel={`${name}. ${line}.${hasCut ? ' Has a cut version.' : ''}${off ? ` Blocked. ${why.join('. ')}` : ''}`}
+      accessibilityHint={off ? undefined : 'Shows the amounts before you pick it'}
+      accessibilityState={{ disabled: off }}
+      style={styles.row}
+    >
+      <View style={styles.grow}>
+        <Txt weight="bold" size={17} color={off ? colors.mute : colors.ink}>{name}</Txt>
+        <Txt size={14} color={colors.mute}>{line}</Txt>
+        {hasCut && <Txt size={14} weight="bold" color={off ? colors.mute : colors.deep}>Cut version available</Txt>}
+        {why.map((text) => <Txt key={text} size={14} weight="bold" color={colors.danger}>{text}</Txt>)}
+      </View>
+      <MaterialCommunityIcons name={off ? 'cancel' : 'chevron-right'} size={24} color={off ? colors.danger : colors.ink} />
+    </Press>
   );
 }
 

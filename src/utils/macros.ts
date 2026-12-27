@@ -1,5 +1,7 @@
-// Calories and macros of foods, meals and days. Imports only types, so Node can test it.
-import type { Amount } from '../../supabase/functions/_shared/budget.ts';
+// Calories and macros as text. Imports only files that Node can test.
+import type { Targets, Totals } from '../../supabase/functions/_shared/macros.ts';
+
+export { addMacros, type Targets, type Totals } from '../../supabase/functions/_shared/macros.ts';
 
 /** For 100 g, 100 ml or 1 piece. Null is unknown. */
 export type FoodMacros = {
@@ -11,31 +13,8 @@ export type FoodMacros = {
   fat_g: number | null;
   fiber_g: number | null;
 };
-const KEYS = ['kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g'] as const;
-type Key = (typeof KEYS)[number];
-export type Totals = Record<Key, number> & {
-  /** A food without macros was left out, so the real numbers are higher. */
-  atLeast: boolean;
-  /** The same for fiber, which a source may leave out on its own. */
-  fiberAtLeast: boolean;
-};
 
-/** Adds up what one person eats. `servings` is how many people the amounts are for. */
-export function addMacros(meals: { ingredients: Amount[]; servings: number }[], foods: FoodMacros[]): Totals {
-  const byId = new Map(foods.map((f) => [f.id, f]));
-  const total: Totals = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: 0, atLeast: false, fiberAtLeast: false };
-  for (const { ingredients, servings } of meals) {
-    for (const { ingredient_id, qty } of ingredients) {
-      const food = byId.get(ingredient_id);
-      if (!food || food.kcal === null) total.atLeast = true;
-      if (!food || food.fiber_g === null) total.fiberAtLeast = true;
-      for (const key of KEYS) total[key] += ((food?.[key] ?? 0) * qty) / (food?.unit === 'pc' ? 1 : 100) / servings;
-    }
-  }
-  return total;
-}
-
-const whole = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
+export const whole = (n: number) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ',');
 
 /** Nothing is known when every food is without macros. */
 const isUnknown = (t: Totals) => t.atLeast && t.kcal === 0;
@@ -46,8 +25,6 @@ export function macroLine(t: Totals): string {
   return `${t.atLeast ? 'At least ' : ''}${whole(t.kcal)} kcal · ${whole(t.protein_g)} g protein · ${whole(t.carbs_g)} g carbs · ${whole(t.fat_g)} g fat`;
 }
 export const fiberLine = (t: Totals) => `${t.fiberAtLeast ? 'At least ' : ''}${whole(t.fiber_g)} g fiber`;
-
-export type Targets = { target_kcal: number | null; target_protein_g: number | null; target_carbs_g: number | null; target_fat_g: number | null };
 
 const PARTS = [
   ['kcal', 'target_kcal', 'Calories', 'kcal'], ['protein_g', 'target_protein_g', 'Protein', 'g'],

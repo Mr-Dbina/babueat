@@ -4,7 +4,9 @@ import {
   allergyName, hasPrice, mealProblems, OWN_PRICE, planCost, safeIngredients,
   type Amount, type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type PricedIngredient, type Region, type SafeIngredient,
 } from './budget.ts';
-import { dishMeal, dishProblems, textProblems, type Dish } from './dish.ts';
+import { dishMeal, dishProblems, missingEquipment, textProblems, type Dish } from './dish.ts';
+import type { Targets } from './macros.ts';
+import { fitPortions, hasTargets, MEAL_SHARES, shareOf } from './match.ts';
 
 const MEAL_NAMES = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 type MealName = (typeof MEAL_NAMES)[number];
@@ -14,7 +16,7 @@ export type PlanMeal = Slot & Meal & { dish_id?: string | null; is_cut?: boolean
 
 // The app turns each code into a message in src/utils/messages.ts.
 const STATUS = {
-  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409, meal_changed: 409, dish_blocked: 409,
+  invalid_input: 400, not_signed_in: 401, not_found: 404, already_running: 409, setup_changed: 409, meal_changed: 409, dish_blocked: 409, dish_equipment: 409,
   no_ingredients: 422, daily_limit: 429, recipe_limit: 429, server_error: 500, bad_reply: 502, groq_busy: 503,
 };
 export type PlanErrorCode = keyof typeof STATUS;
@@ -63,7 +65,7 @@ export function readRequest(body: unknown): PlanRequest {
 export type Job = {
   setup: {
     region: Region; people: number; appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[]; body_kg?: number | null;
-  };
+  } & Partial<Targets>;
   ingredients: (Ingredient & { unit: string })[];
   official: OfficialPrice[];
   household: HouseholdPrice[];
@@ -107,16 +109,24 @@ const slotKey = ({ day, meal }: Slot) => `day${day}_${meal}`;
 const STAPLES = ['rice-regular', 'egg-medium', 'garlic', 'onion-red', 'tomato', 'oil-palm', 'salt', 'soy-sauce', 'vinegar', 'patis'];
 // About 20 tokens each. With more, a plan for 7 days is over Groq's limit for one minute.
 const MAX_FOODS = 80;
+// The targets add 6 tokens to each food, so a long plan shows fewer of them.
+const MAX_FOODS_LONG = 50;
+const LONG = 14;
+// Cheap foods with much protein or energy, for someone with targets.
+const FILLING = ['chicken-breast', 'tuna-tambakol', 'tilapia', 'mungbean', 'kamote', 'banana-saba'];
+
+const targetsOf = ({ target_kcal = null, target_protein_g = null, target_carbs_g = null, target_fat_g = null }: Partial<Targets>): Targets =>
+  ({ target_kcal, target_protein_g, target_carbs_g, target_fat_g });
 
 /** The foods to show Groq: what is at home or has an own price, then staples, then others that change every time. */
-export function foodsToOffer(allowed: PricedIngredient[], pantry: Amount[], random = Math.random): PricedIngredient[] {
-  if (allowed.length <= MAX_FOODS) return allowed;
+export function foodsToOffer(allowed: PricedIngredient[], pantry: Amount[], random = Math.random, most = MAX_FOODS, staples = STAPLES): PricedIngredient[] {
+  if (allowed.length <= most) return allowed;
   const rank = ({ id, price }: PricedIngredient) => {
     if (pantry.some((p) => p.ingredient_id === id)) return 0;
-    if (STAPLES.includes(id)) return 1;
+    if (staples.includes(id)) return 1;
     return price.label.startsWith(OWN_PRICE) ? 2 : 3 + random();
   };
-  return allowed.map((food) => ({ food, place: rank(food) })).sort((a, b) => a.place - b.place).slice(0, MAX_FOODS).map(({ food }) => food);
+  return allowed.map((food) => ({ food, place: rank(food) })).sort((a, b) => a.place - b.place).slice(0, most).map(({ food }) => food);
 }
 
 function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: number, feedback: string) {
@@ -124,6 +134,12 @@ function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: numbe
   const units = new Map(job.ingredients.map((i) => [i.id, i.unit]));
   // Groq plans what is eaten, so it reads what a price and a step give without bone, shell and peel.
   const eaten = (qty: number, { edible_pct }: Ingredient) => Math.max(1, Math.round((qty * (edible_pct ?? 100)) / 100));
+  const targets = targetsOf(job.setup);
+  const matching = hasTargets(targets);
+  const aims = [...new Set(job.slots.map((s) => s.meal))].map((meal) => {
+    const { target_kcal, target_protein_g } = shareOf(targets, MEAL_SHARES[meal]);
+    return [meal, target_kcal !== null && `${target_kcal} kcal`, target_protein_g !== null && `${target_protein_g} g protein`].filter(Boolean).join(' ');
+  });
   const home = job.pantry.filter((p) => allowed.some((i) => i.id === p.ingredient_id));
   const text = [
     `Choose affordable home-style Filipino meals for ${people} ${people === 1 ? 'person' : 'people'}.`,
@@ -132,15 +148,17 @@ function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: numbe
     job.kept.length > 0 && `Already in the plan, do not repeat: ${JSON.stringify([...new Set(job.kept.map((m) => m.dish))])}.`,
     `The food for all of these meals together must cost at most ${pesos(left_centavos)}.`,
     'Amounts are totals for everyone, uncooked, without bone, shell or peel, as whole numbers in the unit shown. A usual amount for one person in one meal is 80 g rice and 100 g meat, fish or vegetables.',
+    (targets.target_kcal !== null || targets.target_protein_g !== null) &&
+      `Aim for one person: ${aims.join(', ')}. Give each meal a food with energy and a food with protein.`,
     'Food is bought in the steps shown, so a whole pack is paid for even if a little is used. Use packs in several meals.',
-    'Use at most 5 ingredients in a meal. Only the IDs in the list exist: leave out anything else, also a seasoning such as pepper.',
+    'Use at most 5 ingredients in a meal. Only the IDs in the list exist: leave out anything else, also water and a seasoning such as pepper.',
     'Give each meal a short, real dish name that fits its ingredients.',
     `Cooking equipment: ${applianceNames(appliances)}.`,
     allergies.length > 0 && `Allergies: ${allergies.map(allergyName).join(', ')}. Never use these, and never write them in a dish name, not even as "no ${allergyName(allergies[0])}".`,
     diet && `Diet wish, for choosing food only: ${JSON.stringify(diet)}.`,
     home.length > 0 && `Already at home and free: ${home.map((p) => `${p.ingredient_id} ${eaten(p.qty, allowed.find((i) => i.id === p.ingredient_id)!)} ${units.get(p.ingredient_id)}`).join(', ')}.`,
-    'Ingredients, as ID | price | sold in steps of:',
-    ...allowed.map((i) => `${i.id} | ${pesos(i.price.price_centavos)} for ${eaten(i.price.price_qty, i)} ${units.get(i.id)} | ${eaten(i.price.buy_step, i)}`),
+    `Ingredients, as ID | price | sold in steps of${matching ? ' | kcal/g protein in 100 g, 100 ml or 1 pc' : ''}:`,
+    ...allowed.map((i) => `${i.id} | ${pesos(i.price.price_centavos)} for ${eaten(i.price.price_qty, i)} ${units.get(i.id)} | ${eaten(i.price.buy_step, i)}${matching && i.kcal != null ? ` | ${Math.round(i.kcal)}/${Math.round(i.protein_g ?? 0)}` : ''}`),
     feedback,
   ].filter(Boolean).join('\n');
 
@@ -183,6 +201,12 @@ export type Ask = (request: ReturnType<typeof groqRequest>) => Promise<string>;
 const cleanName = (name: string) => name
   .replace(/\((?:no|without) \p{L}+\)|\(?\p{L}+[-\u2010\u2011 ]free\b(?![-\u2010\u2011 ](?:range|from))\)?/giu, ' ').replace(/\s+/g, ' ').trim();
 
+/**
+ * Groq lists water although it is not on the list. It is free and has no macros, so it is no reason to ask again.
+ * The whole name must match: coconut water and water spinach are food, and are checked like any other.
+ */
+const PLAIN_WATER = /^\s*(((tap|drinking)[\s_-]+)?water|ice([\s_-]+cubes?)?)\s*$/i;
+
 /** Reads Groq's answer without trusting its shape. `meals` are safe to save. `refused` must be chosen again. */
 function readReply(text: string, job: Job, allowed: PricedIngredient[]) {
   let answer: unknown;
@@ -203,7 +227,8 @@ function readReply(text: string, job: Job, allowed: PricedIngredient[]) {
       problems.push(`${slotKey(slot)} is missing or not readable`);
       continue;
     }
-    const { dish: name, ingredients } = found as Meal;
+    const { dish: name, ingredients: listed } = found as Meal;
+    const ingredients = listed.filter((i) => !PLAIN_WATER.test(i.ingredient_id));
     const dish = cleanName(name);
     const meal = { ...slot, dish, ingredients: ingredients.map(({ ingredient_id, qty }) => ({ ingredient_id, qty })) };
     const wrong = mealProblems([meal], allowed, job.setup.allergies);
@@ -233,6 +258,7 @@ export function chooseDish(job: Job, is_cut: boolean): Plan {
   const { dish, setup, slots, kept, pantry, budget_centavos } = job;
   if (!dish || (is_cut && !dish.cut_note)) throw new PlanError('invalid_input');
   if (dishProblems(dish, is_cut, job.ingredients, setup).length) throw new PlanError('dish_blocked');
+  if (missingEquipment(dish, setup.appliances).length) throw new PlanError('dish_equipment');
   const foods = foodsOfKept(kept, job);
   const meal = { ...slots[0], dish: dish.name, ingredients: dishMeal(dish, is_cut, setup.body_kg, setup.people), dish_id: dish.id, is_cut };
   const { items, total_centavos } = planCost([...kept, meal], foods, pantry, budget_centavos);
@@ -245,7 +271,11 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
   const allowed = safeIngredients(ingredients, setup, official, household).filter(hasPrice);
   if (!allowed.length) throw new PlanError('no_ingredients');
   const foods = foodsOfKept(kept, job);
-  const offered = foodsToOffer(allowed, pantry);
+  const targets = targetsOf(setup);
+  const matching = hasTargets(targets);
+  const offered = foodsToOffer(
+    allowed, pantry, Math.random, matching && job.slots.length > LONG ? MAX_FOODS_LONG : MAX_FOODS, matching ? [...STAPLES, ...FILLING] : STAPLES,
+  );
   const cost = (meals: PlanMeal[]) => planCost(meals, foods, pantry, budget_centavos);
 
   let first: Plan | undefined;
@@ -271,8 +301,12 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
       console.error(feedback);
       continue;
     }
-    const { items, total_centavos, over_by_centavos } = cost([...kept, ...good]);
-    const plan = { meals: good, total_centavos, groceries: groceryList(items, foods) };
+    // Groq's amounts are only a start. The code decides the portions, and then checks and adds up everything again.
+    const meals = fitPortions(good, kept, { foods, pantry, budget_centavos, targets, people: setup.people });
+    const wrong = mealProblems(meals, allowed, setup.allergies);
+    if (wrong.length) throw new PlanError('server_error', wrong.join('; '));
+    const { items, total_centavos, over_by_centavos } = cost([...kept, ...meals]);
+    const plan = { meals, total_centavos, groceries: groceryList(items, foods) };
     if (!over_by_centavos) return plan;
     first ??= plan;
     good = [];

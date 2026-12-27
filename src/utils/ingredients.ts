@@ -2,9 +2,9 @@ import type { Database } from '@/types/database';
 import { problemText } from '@/utils/messages';
 import { supabase } from '@/utils/supabase';
 
-export type Food = Omit<Database['public']['Tables']['ingredients']['Row'], 'food_group'>;
+export type Food = Database['public']['Tables']['ingredients']['Row'];
 export const FOOD_COLUMNS =
-  'id, name, unit, market, price_qty, buy_step, allergens, household_id, kcal, protein_g, carbs_g, fat_g, fiber_g, macro_source, macro_ref, macro_estimated, edible_pct';
+  'id, name, unit, market, food_group, price_qty, buy_step, allergens, household_id, kcal, protein_g, carbs_g, fat_g, fiber_g, macro_source, macro_ref, macro_estimated, edible_pct';
 
 /** The shared list and the user's own foods. */
 export async function loadFoods(): Promise<Food[]> {

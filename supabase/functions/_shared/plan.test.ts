@@ -321,7 +321,7 @@ test('cleaning a dish name never hides an allergen', async () => {
 });
 
 // Phase 11: gym meals
-const GYM = { id: 'egg-bowl', name: 'Egg bowl', steps: ['Boil the eggs.'], cut_note: 'Use less rice.', dish_ingredients: [
+const GYM = { id: 'egg-bowl', name: 'Egg bowl', steps: ['Boil the eggs.'], cut_note: 'Use less rice.', equipment: [['stove', 'charcoal']], dish_ingredients: [
   { ingredient_id: 'egg', qty: 5, scaled_qty: [3, 4, 5, 6, 7] }, { ingredient_id: 'rice', qty: 100, cut_qty: 50 },
 ] };
 const PICK = { swap_meal_id: MEAL_ID, dish_id: 'egg-bowl', is_cut: true };
@@ -369,4 +369,89 @@ test('Groq reads what a price gives without bone, shell and peel', async () => {
   await choosePlan(job({ ingredients: ingredients.map((i) => (i.id === 'chicken' ? { ...i, edible_pct: 68 } : i)), pantry: [{ ingredient_id: 'chicken', qty: 500 }] }), ask);
   assert.match(asked[0], /chicken \| ₱200\.00 for 680 g \| 68/);
   assert.match(asked[0], /chicken 340 g/);
+});
+
+// Phase 12: plans that match the targets
+const fed = ingredients.map((i) => ({
+  ...i, food_group: { rice: 'grain', chicken: 'chicken', egg: 'egg' }[i.id], ...{
+    rice: { kcal: 365, protein_g: 7, carbs_g: 80, fat_g: 1 }, chicken: { kcal: 120, protein_g: 22, carbs_g: 0, fat_g: 3 }, egg: { kcal: 63, protein_g: 5, carbs_g: 0, fat_g: 4 },
+  }[i.id],
+}));
+const aiming = (change: Partial<Job> = {}, allergies: string[] = []) => {
+  const base = job({ ingredients: fed, budget_centavos: 30000, ...change }, allergies);
+  return { ...base, setup: { ...base.setup, people: 1, target_kcal: 2000, target_protein_g: 120, target_carbs_g: null, target_fat_g: null } };
+};
+test('Groq reads the share of each meal and the macros only when there are targets', async () => {
+  const { ask, asked } = groq(reply(RICE), reply(RICE));
+  await choosePlan(aiming(), ask);
+  await choosePlan(job({ ingredients: fed }), ask);
+  assert.match(asked[0], /Aim for one person: lunch 700 kcal 42 g protein\./);
+  assert.match(asked[0], /chicken \| ₱200\.00 for 1000 g \| 100 \| 120\/22/);
+  assert.doesNotMatch(asked[1], /kcal|Aim for/);
+});
+test('the code sets the portions, and the total is for the amounts that are saved', async () => {
+  const plan = await choosePlan(aiming(), groq(reply(meal('Tinola', { chicken: 50, rice: 20 }))).ask);
+  const [chicken, rice] = plan.meals[0].ingredients.map((i) => i.qty);
+  const kcal = 1.2 * chicken + 3.65 * rice;
+  assert.ok(Math.abs(kcal - 700) <= 35 && 0.22 * chicken + 0.07 * rice >= 42, `${chicken} g and ${rice} g`);
+  assert.equal(plan.total_centavos, Math.ceil(chicken / 100) * 2000 + Math.ceil(rice / 100) * 500);
+});
+test('portions never bring an allergen or a dislike into a plan', async () => {
+  const { ask, asked } = groq(reply(EGG), reply(RICE));
+  assert.deepEqual((await choosePlan(aiming({}, ['egg']), ask)).meals[0].ingredients.map((i) => i.ingredient_id), ['rice']);
+  assert.doesNotMatch(asked[0], /egg \|/);
+});
+test('a swap keeps the amounts of the other meals', async () => {
+  const stays = [meal('Sinangag', { rice: 150 }, 1, 'breakfast')];
+  const plan = await choosePlan(aiming({ kept: stays, replaced: 'Tinola' }), groq(reply(meal('Lugaw', { rice: 60, egg: 1 }))).ask);
+  assert.deepEqual(plan.meals.map((m) => m.dish), ['Lugaw']);
+  assert.deepEqual(stays[0].ingredients, [{ ingredient_id: 'rice', qty: 150 }]);
+});
+test('a long plan with targets shows Groq fewer foods, and always the filling ones', async () => {
+  const many = [...Array.from({ length: 150 }, (_, i) => `food-${i}`), 'chicken-breast'];
+  const change = {
+    ingredients: many.map((id) => ({ ...ingredient(id, 1000, 100), unit: 'g', kcal: 100, protein_g: 5, carbs_g: 1, fat_g: 1 })),
+    official: many.map((ingredient_id) => ({ ingredient_id, area: 'NCR' as const, price_centavos: 5000, report_date: '2026-12-24' })),
+  };
+  const slots = [1, 2, 3, 4, 5, 6, 7].flatMap((day) => (['breakfast', 'lunch', 'dinner'] as const).map((name) => ({ day, meal: name })));
+  const offered = async (theJob: Job) => {
+    let text = '';
+    await assert.rejects(choosePlan(theJob, async (request) => { text = request.messages[0].content; throw new PlanError('groq_busy'); }));
+    return text.split('\n').filter((line) => / \| ₱/.test(line)).map((line) => line.split(' ')[0]);
+  };
+  const long = await offered(aiming({ ...change, slots, days: 7 }));
+  assert.equal(long.length, 50);
+  assert.ok(long.includes('chicken-breast'));
+  assert.equal((await offered(aiming(change))).length, 80);
+  assert.equal((await offered(job({ ...change, slots, days: 7 }))).length, 80);
+});
+
+// Seen live: 4 of 21 meals were refused only for water, and asking again went over Groq's limit.
+test('plain water in an answer is left out without asking again', async () => {
+  for (const water of ['water', 'Water', ' WATER ', 'tap water', 'tap-water', 'drinking water', 'drinking_water', 'ice', 'ice cubes']) {
+    const { ask, asked } = groq(reply(meal('Lugaw', { rice: 100, [water]: 500 })));
+    assert.deepEqual((await choosePlan(job(), ask)).meals, [meal('Lugaw', { rice: 100 })], water);
+    assert.equal(asked.length, 1, water);
+  }
+});
+test('a meal of only water is refused, and never saved empty', async () => {
+  const only = reply(meal('Ice water', { water: 500, ice: 5 }));
+  const { db, saved } = store();
+  await assert.rejects(generatePlan(BODY, 'ana', db, groq(only, only).ask), code('bad_reply'));
+  assert.equal(saved.length, 0);
+});
+test('a food that only has water in its name is still checked', async () => {
+  for (const name of ['coconut water', 'water spinach', 'canned tuna in water', 'watermelon', 'rice water']) {
+    const text = reply(meal('Lugaw', { rice: 100, [name]: 50 }));
+    await assert.rejects(choosePlan(job(), groq(text, text).ask), code('bad_reply'), name);
+  }
+  // With a price it is kept, and an allergy to it still counts.
+  const listed = {
+    ingredients: [...ingredients, { ...ingredient('water-spinach', 1000, 100), unit: 'g' }],
+    official: [...official, { ingredient_id: 'water-spinach', area: 'NCR' as const, price_centavos: 5000, report_date: '2026-12-24' }],
+  };
+  const spinach = meal('Adobong gulay', { rice: 100, 'water-spinach': 50 });
+  const plan = await choosePlan(job(listed), groq(reply(spinach)).ask);
+  assert.deepEqual([plan.meals, plan.total_centavos], [[spinach], 1000]);
+  await assert.rejects(choosePlan(job(listed, ['other:water spinach']), groq(reply(spinach), reply(spinach)).ask), code('bad_reply'));
 });

@@ -11,7 +11,7 @@ export type DishIngredient = {
   /** The amounts for each weight in WEIGHTS. */
   scaled_qty?: number[] | null;
 };
-export type Dish = { id: string; name: string; steps: string[]; cut_note: string | null; dish_ingredients: DishIngredient[] };
+export type Dish = { id: string; name: string; steps: string[]; cut_note: string | null; equipment: string[][]; dish_ingredients: DishIngredient[] };
 type Food = Pick<Ingredient, 'id' | 'name' | 'allergens'>;
 
 const WEIGHTS = [60, 70, 80, 90, 100];
@@ -30,6 +30,13 @@ export const dishMeal = ({ dish_ingredients }: Pick<Dish, 'dish_ingredients'>, c
     const amount = (cut ? cut_qty ?? usual : usual) * people;
     return amount > 0 ? [{ ingredient_id, qty: amount }] : [];
   });
+
+/**
+ * The groups of equipment that this kitchen has nothing from. The dish needs one of each group: a stove or an induction cooker, for example.
+ * An ID that is not offered any more, such as a refrigerator, is in no group.
+ */
+export const missingEquipment = ({ equipment }: Pick<Dish, 'equipment'>, appliances: string[]) =>
+  equipment.filter((group) => !group.some((id) => appliances.includes(id)));
 
 const escape = (text: string) => text.replace(/[-\s]+/g, '[\\s-]+');
 // Words in the steps that stand for a food on the list.

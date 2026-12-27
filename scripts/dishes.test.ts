@@ -2,9 +2,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ALLERGENS, allergensInText, hasAllergen, planCost, type Region } from '../supabase/functions/_shared/budget.ts';
-import { dishMeal, dishProblems, foodsInText, scaleQty } from '../supabase/functions/_shared/dish.ts';
+import { dishMeal, dishProblems, foodsInText, missingEquipment, scaleQty } from '../supabase/functions/_shared/dish.ts';
 import { chooseDish, foodsOfKept, PlanError, type Job } from '../supabase/functions/_shared/plan.ts';
 import { addMacros } from '../src/utils/macros.ts';
+import { APPLIANCES } from '../src/utils/setup.ts';
 import { readCatalog, readDishFile } from './build_seed.ts';
 
 const { ingredients, dishes: rows, dish_ingredients, official_prices, price_sources } = readCatalog();
@@ -212,4 +213,44 @@ test('a kept gym meal whose steps name a new allergy stops a swap', () => {
   const kept = [{ day: 1, meal: 'dinner' as const, dish: d.name, ingredients: dishMeal(d, false), dish_id: d.id, dishes: { steps: d.steps } }];
   assert.throws(() => foodsOfKept(kept, job(d.id, {}, { allergies: ['other:patis'] })), /setup_changed/);
   assert.ok(foodsOfKept(kept, job(d.id, {}, { dislikes: ['salmon'] })));
+});
+
+// Written by hand from the recipes.
+const HEAT = ['stove', 'induction-cooker', 'charcoal'];
+const only = (...appliances: string[]) => dishes.filter((d) => !missingEquipment(d, appliances).length).map((d) => d.id).sort();
+const RAW = ['greek-yogurt-night-bowl', 'milk-oat-banana-shake', 'overnight-oats-yogurt'];
+const GRILLED = ['chicken-inasal', 'grilled-bangus'];
+
+test('every equipment tag is an ID of the setup, and never a refrigerator', () => {
+  for (const d of dishes) {
+    for (const group of d.equipment) {
+      assert.ok(group.length > 0, d.id);
+      for (const id of group) assert.ok(APPLIANCES.some((a) => a.value === id), `${d.id}: ${id}`);
+    }
+  }
+});
+test('each kitchen gets exactly the gym meals it can cook', () => {
+  const all = dishes.map((d) => d.id).sort();
+  assert.deepEqual(only('stove'), all);
+  assert.deepEqual(only('charcoal'), all);
+  // Everything except charring an eggplant.
+  assert.deepEqual(only('induction-cooker'), all.filter((id) => id !== 'tortang-talong-beef'));
+  for (const id of ['rice-cooker', 'microwave', 'electric-grill', 'oven', 'baking-oven', 'air-fryer', 'waffle-maker']) assert.deepEqual(only(id), RAW, id);
+  assert.deepEqual(only('electric-grill', 'rice-cooker'), [...GRILLED, ...RAW].sort());
+});
+test('an oven toaster is not a full oven', () => {
+  assert.ok(only('induction-cooker', 'baking-oven').includes('tortang-talong-beef'));
+  assert.ok(!only('induction-cooker', 'oven').includes('tortang-talong-beef'));
+});
+test('a saved refrigerator or an unknown ID never counts and never fails', () => {
+  assert.deepEqual(only('refrigerator', 'fridge', 'x'), RAW);
+  assert.deepEqual(only(), RAW);
+  assert.deepEqual(missingEquipment(dish('beef-bistek'), ['refrigerator']), [HEAT]);
+});
+test('the server refuses a gym meal that the kitchen cannot cook', () => {
+  const code = (expected: string) => (e: unknown) => e instanceof PlanError && e.code === expected;
+  assert.throws(() => chooseDish(job('beef-bistek', {}, { appliances: ['rice-cooker'] }), false), code('dish_equipment'));
+  assert.ok(chooseDish(job('beef-bistek', {}, { appliances: ['induction-cooker'] }), false));
+  // An allergy is the more important reason.
+  assert.throws(() => chooseDish(job('grilled-bangus', {}, { appliances: ['oven'], allergies: ['fish'] }), false), code('dish_blocked'));
 });

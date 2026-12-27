@@ -13,6 +13,7 @@
       "Fold and serve over the rice."
     ],
     "cut_note": "Drop the rice to 100 g cooked.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 719, "protein_g": 41, "carbs_g": 69, "fat_g": 30, "fiber_g": 3},
     "ingredients": [
@@ -38,6 +39,7 @@
       "Fry on medium-low for 4 minutes a side until the egg is set through."
     ],
     "cut_note": "Serve with 100 g of cooked rice.",
+    "equipment": [["stove", "charcoal", "electric-grill", "baking-oven"], ["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 753, "protein_g": 44, "carbs_g": 78, "fat_g": 29, "fiber_g": 8},
     "ingredients": [
@@ -65,6 +67,7 @@
       "Top with the green onion, fried garlic and sliced tomato."
     ],
     "cut_note": "Use 150 g of cooked rice and 100 g of chopped cabbage.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 685, "protein_g": 44, "carbs_g": 80, "fat_g": 19, "fiber_g": 3},
     "ingredients": [
@@ -92,6 +95,7 @@
       "Serve with the sliced tomato and vinegar on the side."
     ],
     "cut_note": "Use 120 g of plain cooked rice instead of garlic rice.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 677, "protein_g": 43, "carbs_g": 71, "fat_g": 23, "fiber_g": 2},
     "ingredients": [
@@ -118,6 +122,7 @@
       "Slice the banana on top just before eating."
     ],
     "cut_note": "Use 45 g of oats and skip the peanut butter.",
+    "equipment": [],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 700, "protein_g": 44, "carbs_g": 91, "fat_g": 20, "fiber_g": 10},
     "ingredients": [
@@ -142,6 +147,7 @@
       "Take out the chicken and boil the sauce for 3 minutes until glossy. Wilt the pechay in it for 1 minute, then return the chicken."
     ],
     "cut_note": "Use 150 g of cooked rice and double the pechay.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 615, "protein_g": 43, "carbs_g": 78, "fat_g": 13, "fiber_g": 3},
     "ingredients": [
@@ -170,6 +176,7 @@
       "Turn off the heat, stir in the malunggay and rest for 1 minute."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 614, "protein_g": 44, "carbs_g": 84, "fat_g": 10, "fiber_g": 3},
     "ingredients": [
@@ -197,6 +204,7 @@
       "Rest for 3 minutes, slice, and serve with the tomato and rice."
     ],
     "cut_note": "Use 150 g of cooked rice and add a cucumber salad with vinegar.",
+    "equipment": [["stove", "induction-cooker", "charcoal", "electric-grill"], ["stove", "induction-cooker", "charcoal", "rice-cooker", "pressure-cooker", "food-steamer", "microwave"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 613, "protein_g": 43, "carbs_g": 81, "fat_g": 11, "fiber_g": 2},
     "ingredients": [
@@ -227,6 +235,7 @@
       "Mash a few kamote cubes to thicken, then serve with the rice."
     ],
     "cut_note": "Use 30 ml of coconut milk and skip the rice.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 721, "protein_g": 44, "carbs_g": 86, "fat_g": 23, "fiber_g": 11},
     "ingredients": [
@@ -256,6 +265,7 @@
       "Return the chicken and heat through. Season, then top with the egg, garlic, green onion and calamansi."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 596, "protein_g": 43, "carbs_g": 72, "fat_g": 14, "fiber_g": 3},
     "ingredients": [
@@ -284,6 +294,7 @@
       "Top with the onions and serve with the rice."
     ],
     "cut_note": "Use 150 g of cooked rice and add 150 g of steamed pechay.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 698, "protein_g": 43, "carbs_g": 84, "fat_g": 20, "fiber_g": 3},
     "ingredients": [
@@ -311,6 +322,7 @@
       "Uncover for 3 minutes to thicken. Season and serve with the rice."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 712, "protein_g": 44, "carbs_g": 93, "fat_g": 18, "fiber_g": 8},
     "ingredients": [
@@ -338,6 +350,7 @@
       "Return the pork with the remaining soy sauce, toss for 30 seconds and serve."
     ],
     "cut_note": "Use 150 g of cooked rice and double the togue.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 644, "protein_g": 44, "carbs_g": 89, "fat_g": 13, "fiber_g": 6},
     "ingredients": [
@@ -365,6 +378,7 @@
       "Add the kangkong stems for 1 minute, then the leaves for 30 seconds."
     ],
     "cut_note": "Drop the rice to 150 g cooked.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 571, "protein_g": 44, "carbs_g": 87, "fat_g": 5, "fiber_g": 8},
     "ingredients": [
@@ -391,6 +405,7 @@
       "Season and rest off the heat for 5 minutes."
     ],
     "cut_note": "Use 100 g of cooked rice and 100 g of potato.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 666, "protein_g": 43, "carbs_g": 95, "fat_g": 13, "fiber_g": 9},
     "ingredients": [
@@ -419,6 +434,7 @@
       "Serve with the kamote on the side."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 623, "protein_g": 42, "carbs_g": 64, "fat_g": 23, "fiber_g": 12},
     "ingredients": [
@@ -445,6 +461,7 @@
       "Serve with the rice."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal", "electric-grill"], ["stove", "induction-cooker", "charcoal", "rice-cooker", "pressure-cooker", "food-steamer", "microwave"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 663, "protein_g": 43, "carbs_g": 80, "fat_g": 17, "fiber_g": 3},
     "ingredients": [
@@ -470,6 +487,7 @@
       "Heat the oil until it shimmers and pour it over the ginger. Stand back, as it spits."
     ],
     "cut_note": "Use half the oil and 150 g of cooked rice.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 606, "protein_g": 44, "carbs_g": 81, "fat_g": 12, "fiber_g": 4},
     "ingredients": [
@@ -496,6 +514,7 @@
       "Return the shrimp and simmer for 2 minutes until firm and opaque throughout."
     ],
     "cut_note": "Use 30 ml of coconut milk and 120 g of cooked rice.",
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 711, "protein_g": 44, "carbs_g": 92, "fat_g": 21, "fiber_g": 5},
     "ingredients": [
@@ -522,6 +541,7 @@
       "Fold in the tuna until hot. Top with the saved vegetables and calamansi."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 602, "protein_g": 42, "carbs_g": 84, "fat_g": 10, "fiber_g": 7},
     "ingredients": [
@@ -550,6 +570,7 @@
       "Stir in the spinach until wilted, then top with the tokwa."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 696, "protein_g": 43, "carbs_g": 96, "fat_g": 18, "fiber_g": 17},
     "ingredients": [
@@ -577,6 +598,7 @@
       "Toss the tokwa back in and serve with the rice."
     ],
     "cut_note": null,
+    "equipment": [["stove", "induction-cooker", "charcoal"]],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 623, "protein_g": 44, "carbs_g": 67, "fat_g": 22, "fiber_g": 10},
     "ingredients": [
@@ -602,6 +624,7 @@
       "Drink within 2 hours of training."
     ],
     "cut_note": "Use skim milk and 30 g of oats.",
+    "equipment": [],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 728, "protein_g": 41, "carbs_g": 97, "fat_g": 21, "fiber_g": 9},
     "ingredients": [
@@ -624,6 +647,7 @@
       "Eat 30 to 60 minutes before sleep."
     ],
     "cut_note": null,
+    "equipment": [],
     "source": "Bodybuilding meals backed by research (PDF)",
     "pdf_80kg": {"kcal": 369, "protein_g": 39, "carbs_g": 37, "fat_g": 9, "fiber_g": 4},
     "ingredients": [
