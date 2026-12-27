@@ -15,12 +15,15 @@
         "backgroundColor": "#2f8f4e",
         "foregroundImage": "./assets/icon-foreground.png"
       },
+      "permissions": ["android.permission.ACCESS_COARSE_LOCATION"],
+      "blockedPermissions": ["android.permission.ACCESS_FINE_LOCATION"],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
       "expo-router",
       "expo-status-bar",
       "expo-font",
+      "expo-location",
       "expo-web-browser",
       ["expo-splash-screen", { "backgroundColor": "#d3e8c2", "image": "./assets/bag/head.png", "imageWidth": 200 }]
     ]

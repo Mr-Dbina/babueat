@@ -2,10 +2,12 @@ import type { Database } from '@/types/database';
 import { problemText } from '@/utils/messages';
 import { supabase } from '@/utils/supabase';
 
-export type Food = Pick<Database['public']['Tables']['ingredients']['Row'], 'id' | 'name' | 'unit' | 'market' | 'price_qty' | 'buy_step' | 'allergens'>;
+export type Food = Pick<Database['public']['Tables']['ingredients']['Row'], 'id' | 'name' | 'unit' | 'market' | 'price_qty' | 'buy_step' | 'allergens' | 'household_id'>;
+export const FOOD_COLUMNS = 'id, name, unit, market, price_qty, buy_step, allergens, household_id';
 
+/** The shared list and the user's own foods. */
 export async function loadFoods(): Promise<Food[]> {
-  const { data, error } = await supabase.from('ingredients').select('id, name, unit, market, price_qty, buy_step, allergens').order('name');
+  const { data, error } = await supabase.from('ingredients').select(FOOD_COLUMNS).order('name');
   if (error) throw new Error(problemText(error));
   return data;
 }

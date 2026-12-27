@@ -6,8 +6,8 @@ import {
   ALLERGIES, allergyLabel, applianceLabel, APPLIANCES, NO_ALLERGIES, OTHER, pickAllergies, readCustomAllergy, setupDone, setupForm, setupProblems, setupRow, toggle,
 } from './setup.ts';
 
-const EMPTY = { region: 'NCR' as const, people: 1, appliances: [], diet: null, allergies: [], dislikes: [] };
-const FILLED = { region: 'BICOL' as const, people: 3, appliances: ['stove'], diet: 'Less salt', allergies: ['egg'], dislikes: ['okra'] };
+const EMPTY = { appliances: [], diet: null, allergies: [], dislikes: [] };
+const FILLED = { appliances: ['stove'], diet: 'Less salt', allergies: ['egg'], dislikes: ['okra'] };
 
 test('ALLERGIES offers exactly the allergens that budget.ts checks', () => {
   const offered = ALLERGIES.map((a) => a.value).filter((a) => a !== NO_ALLERGIES && a !== OTHER);

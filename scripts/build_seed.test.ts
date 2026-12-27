@@ -12,16 +12,20 @@ test('supabase/seed.sql is up to date with the price files', () => {
   assert.equal(read('supabase/seed.sql'), buildSeed());
 });
 
-test('78 ingredients have one official price each and 10 have none', () => {
+test('139 ingredients have one official price each, and the other 117 have none', () => {
   const { ingredients, official_prices } = readCatalog();
   const priced = new Set(official_prices.map((p) => p.ingredient_id));
-  assert.equal(official_prices.length, 78);
-  assert.equal(priced.size, 78);
-  const unpriced = ingredients.filter((i) => !priced.has(i.id));
-  assert.deepEqual(unpriced.map((i) => i.id).sort(), [
-    'bihon', 'black-pepper', 'canton', 'cheese', 'coconut-milk', 'oats', 'oyster-sauce', 'spaghetti', 'tofu', 'tomato-sauce',
-  ]);
-  for (const i of ingredients) assert.equal(i.price_qty === null, !priced.has(i.id), i.id);
+  assert.equal(official_prices.length, 139);
+  assert.equal(priced.size, 139);
+  assert.equal(ingredients.length, 256);
+  assert.equal(new Set(ingredients.map((i) => i.id)).size, 256);
+  assert.equal(new Set(ingredients.map((i) => i.name.toLowerCase())).size, 256);
+  // An official price needs the amount it is for. A loose food without one still knows its step.
+  for (const i of ingredients) {
+    if (priced.has(i.id)) assert.ok(i.price_qty, i.id);
+    assert.equal(i.price_qty === null, i.buy_step === null, i.id);
+    assert.ok(!i.id.startsWith('own-'), i.id);
+  }
 });
 
 test('the database accepts exactly the allergens the budget code knows', () => {

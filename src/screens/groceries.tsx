@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddFood, NOT_LISTED } from '@/components/add-food';
 import { Awning } from '@/components/awning';
 import { Button } from '@/components/button';
 import { Press } from '@/components/press';
 import { PriceSheet, type PriceDetails } from '@/components/price-sheet';
+import { Select } from '@/components/select';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
 import { useLoad } from '@/hooks/use-load';
@@ -21,7 +23,7 @@ import { formatPeso } from '@/utils/money';
 import { budgetLine } from '@/utils/plan';
 import { formatQty } from '@/utils/plan-draft';
 import { supabase } from '@/utils/supabase';
-import { choosePrice, type Region } from '../../supabase/functions/_shared/budget.ts';
+import { choosePrice, OWN_PRICE, type Region } from '../../supabase/functions/_shared/budget.ts';
 
 const TICK_WAIT = 10_000;
 
@@ -56,7 +58,7 @@ async function saveTick(plan_id: string, ingredient_id: string, ticked: boolean)
   if (!data.length) throw new Error('The grocery list changed. This is the new one.');
 }
 
-/** SCR-6: what to buy and where, shared by the household (US-7), with the source of every price (US-9). */
+/** SCR-6: what to buy and where, with ticks (US-7) and the source of every price (US-9). */
 export function GroceriesScreen({ householdId, region }: { householdId: string; region: Region }) {
   const router = useRouter();
   const toast = useToast();
@@ -69,27 +71,7 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [details, setDetails] = useState<PriceDetails | null>(null);
   const [open, setOpen] = useState(false);
-
-  useEffect(() => {
-    // One swap changes many rows, so wait for the last one.
-    let timer: ReturnType<typeof setTimeout>;
-    const changed = () => {
-      clearTimeout(timer);
-      timer = setTimeout(reload, 300);
-    };
-    const filter = `household_id=eq.${householdId}`;
-    // A new name each time: offline, the old channel can take 10 seconds to close, and its name cannot be used again until then.
-    const channel = supabase.channel(`groceries:${householdId}:${Date.now()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items', filter }, changed)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter }, changed)
-      // Sent when listening starts, also after a lost connection: fetch what was missed.
-      .on('system', {}, changed)
-      .subscribe();
-    return () => {
-      clearTimeout(timer);
-      supabase.removeChannel(channel);
-    };
-  }, [householdId, reload]);
+  const [adding, setAdding] = useState(false);
 
   const back = <Button variant="link" label="Back to plan" onPress={() => router.dismissTo('/plan')} />;
   const problem = catalog.problem ?? list.problem;
@@ -113,7 +95,10 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
   const items = withPending(list.data.items, pending);
   const groups = groupGroceries(items, foods);
   const priceOf = (food: Food) => choosePrice(food, region, official, own);
-  const unpriced = foods.filter((f) => f.price_qty === null && !items.some((i) => i.ingredient_id === f.id));
+  // Own foods and foods that no report covers. Those with a price are shown, and the rest are in the search.
+  const unofficial = foods.filter((f) => !official.some((o) => o.ingredient_id === f.id));
+  const listed = unofficial.filter((f) => (f.household_id !== null || priceOf(f)) && !items.some((i) => i.ingredient_id === f.id));
+  const unpriced = unofficial.filter((f) => !priceOf(f));
 
   async function tick(planId: string, id: string, ticked: boolean) {
     if (id in pending) return;
@@ -131,7 +116,7 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
 
   function showPrice(food: Food) {
     const price = priceOf(food);
-    const source = official.find((o) => o.ingredient_id === food.id && price?.label !== 'Your price' &&
+    const source = official.find((o) => o.ingredient_id === food.id && !price?.label.startsWith(OWN_PRICE) &&
       o.price_centavos === price?.price_centavos && o.report_date === price?.date);
     setDetails({ food, price, source: source ?? null });
     setOpen(true);
@@ -155,7 +140,7 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
           </View>
         ) : (
           <View style={styles.card}>
-            <Txt color={colors.mute}>Your household has no plan yet, so there is nothing to buy.</Txt>
+            <Txt color={colors.mute}>You have no plan yet, so there is nothing to buy.</Txt>
             <Button label="New plan" onPress={() => router.replace('/new-plan')} />
           </View>
         )}
@@ -200,28 +185,37 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
             </View>
           </View>
         ))}
-        {unpriced.length > 0 && (
-          <View style={styles.card}>
-            <Txt weight="black" size={20} accessibilityRole="header">Foods without an official price</Txt>
-            <Txt color={colors.mute}>New plans use these only after you add the price you paid.</Txt>
-            <View>
-              {unpriced.map((food) => {
-                const price = priceOf(food);
-                return (
-                  <Press
-                    key={food.id}
-                    onPress={() => showPrice(food)}
-                    accessibilityLabel={`${food.name}: ${price ? `your price, ${priceLine(price, food.unit)}` : 'add a price'}`}
-                    style={[styles.row, styles.unpriced]}
-                  >
-                    <Txt weight="bold" style={styles.grow}>{food.name}</Txt>
-                    <Txt size={14} color={colors.deep} weight="bold" style={styles.link}>{price ? priceLine(price, food.unit) : 'Add a price'}</Txt>
-                  </Press>
-                );
-              })}
-            </View>
+        <View style={styles.card}>
+          <Txt weight="black" size={20} accessibilityRole="header">Foods without an official price</Txt>
+          <Txt color={colors.mute}>New plans use these only after you add the price you paid.</Txt>
+          <Select
+            label="Add a price"
+            placeholder="Choose a food"
+            options={[...unpriced.map((f) => ({ value: f.id, label: f.name })), NOT_LISTED]}
+            value={null}
+            onChange={(id) => {
+              if (id === NOT_LISTED.value) return setAdding(true);
+              const chosen = foods.find((f) => f.id === id);
+              if (chosen) showPrice(chosen);
+            }}
+          />
+          <View>
+            {listed.map((food) => {
+              const price = priceOf(food);
+              return (
+                <Press
+                  key={food.id}
+                  onPress={() => showPrice(food)}
+                  accessibilityLabel={`${food.name}: ${price ? `your price, ${priceLine(price, food.unit)}` : 'add a price'}`}
+                  style={[styles.row, styles.unpriced]}
+                >
+                  <Txt weight="bold" style={styles.grow}>{food.name}</Txt>
+                  <Txt size={14} color={colors.deep} weight="bold" style={styles.link}>{price ? priceLine(price, food.unit) : 'Add a price'}</Txt>
+                </Press>
+              );
+            })}
           </View>
-        )}
+        </View>
         <Txt size={14} color={colors.mute}>Official prices are averages or suggestions. Your store may charge more or less.</Txt>
         {back}
       </ScrollView>
@@ -234,6 +228,22 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
           setOpen(false);
           reload();
           toast(`Your price for ${food.name} is saved.`);
+        }}
+        onDeleted={(food) => {
+          setOpen(false);
+          catalog.reload();
+          toast(`${food.name} deleted.`);
+        }}
+      />
+      <AddFood
+        householdId={householdId}
+        foods={foods}
+        visible={adding}
+        onClose={() => setAdding(false)}
+        onAdded={() => {
+          setAdding(false);
+          catalog.reload();
+          reload();
         }}
       />
     </View>

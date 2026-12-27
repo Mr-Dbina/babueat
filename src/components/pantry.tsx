@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { AddFood, NOT_LISTED } from '@/components/add-food';
 import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { Press } from '@/components/press';
@@ -19,10 +20,14 @@ export type PantryItem = { ingredient_id: string; qty: number };
 const UNIT = { g: 'grams', ml: 'millilitres', pc: 'pieces' };
 
 /** Food at home (COST-4). Each change is saved at once, so two phones never overwrite each other's whole list. */
-export function Pantry({ householdId, foods, initial }: { householdId: string; foods: Food[]; initial: PantryItem[] }) {
+export function Pantry({ householdId, foods: listed, initial }: { householdId: string; foods: Food[]; initial: PantryItem[] }) {
   const toast = useToast();
   const { busy, error, submit } = useSubmit();
   const [items, setItems] = useState(initial);
+  // Foods added here since the screen opened.
+  const [added, setAdded] = useState<Food[]>([]);
+  const [adding, setAdding] = useState(false);
+  const foods = [...listed, ...added];
   // The food stays set while the sheet slides away, so its title does not vanish first.
   const [food, setFood] = useState<Food | null>(null);
   const [open, setOpen] = useState(false);
@@ -72,14 +77,15 @@ export function Pantry({ householdId, foods, initial }: { householdId: string; f
       <Select
         label="Food at home (optional)"
         placeholder="Add a food"
-        options={foods.filter((f) => !items.some((i) => i.ingredient_id === f.id)).map((f) => ({ value: f.id, label: f.name }))}
+        options={[...foods.filter((f) => !items.some((i) => i.ingredient_id === f.id)).map((f) => ({ value: f.id, label: f.name })), NOT_LISTED]}
         value={null}
         onChange={(id) => {
+          if (id === NOT_LISTED.value) return setAdding(true);
           const chosen = foods.find((f) => f.id === id);
           if (chosen) edit(chosen);
         }}
       />
-      <Txt size={14} color={colors.mute}>Food you already have costs nothing. Everyone in the household shares this list.</Txt>
+      <Txt size={14} color={colors.mute}>Food you already have costs nothing.</Txt>
       {rows.length > 0 && (
         <View>
           {rows.map((row) => (
@@ -97,6 +103,16 @@ export function Pantry({ householdId, foods, initial }: { householdId: string; f
           ))}
         </View>
       )}
+      <AddFood
+        householdId={householdId}
+        foods={foods}
+        visible={adding}
+        onClose={() => setAdding(false)}
+        onAdded={(next) => {
+          setAdded((now) => [...now, next]);
+          setAdding(false);
+        }}
+      />
       <Sheet visible={open} onClose={() => !busy && setOpen(false)} title={food?.name ?? 'Food at home'}>
         {food && (
           <View style={styles.sheet}>

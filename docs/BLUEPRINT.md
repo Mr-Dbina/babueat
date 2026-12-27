@@ -1,6 +1,6 @@
 # BabuEat blueprint
 
-Filled from the project template and sized for a two-person app. IDs are used in code reviews and tests.
+Filled from the project template and sized for a small app with one person per account. IDs are used in code reviews and tests.
 
 | Field | Value |
 |---|---|
@@ -14,15 +14,15 @@ Filled from the project template and sized for a two-person app. IDs are used in
 
 | # | Type | Item | If wrong |
 |---|---|---|---|
-| A1 | Constraint | Two users, both on Android | iPhone needs a paid Apple account |
+| A1 | Constraint | A few users, all on Android, each with their own account | iPhone needs a paid Apple account |
 | A2 | Constraint | No made-up prices. Every price has a source and date, or was typed by the user | The budget cannot be trusted |
 | A3 | Constraint | Plans cover 1 to 7 days | Change CON-1 |
 | A4 | Constraint | Stack: Expo, Supabase, Groq (chosen by the user) | |
 | A5 | Assumption | The product name is "BabuEat"; the login design says "Syncore" | Rename in `app.json` and the login screen |
-| A6 | Assumption | Both users share one household, plan and list | Schema already supports separate households |
+| A6 | Constraint | One person per app: each account has its own setup, plan and list (chosen by the user in phase 10) | Sharing must be built again |
 | A7 | Assumption | Palette and font come from the supplied login page | Change the theme file |
 | A8 | Assumption | The DTI bulletin of 11 May 2026 is the newest. None newer was found on 2026-12-25 | Import the newer one |
-| A9 | Constraint | No current Bicol price report was found; the DA Bicol site timed out on 2026-12-25 | Import it as a new source when available |
+| A9 | Constraint | No regional price report is loaded. The DA Bicol site timed out on 2026-12-25 | Import one as a new source when available. Until then, every region uses Metro Manila and nationwide prices |
 | A10 | Assumption | Allergen tags on packaged food are deliberately broad and were not read from labels | Tell users to read the label |
 
 ---
@@ -40,14 +40,18 @@ Filled from the project template and sized for a two-person app. IDs are used in
 | ID | Priority | Story | Done when |
 |---|---|---|---|
 | US-1 | P0 | Create an account and log in | Google and email both work; a forgotten password can be reset |
-| US-2 | P0 | Share a household with an invite code | Both phones show the same plan |
-| US-3 | P0 | Save setup once: people, region, appliances, diet, allergies, dislikes | It is not asked again and can be edited |
+| US-2 | | Withdrawn in phase 10: share a household with an invite code | |
+| US-3 | P0 | Save setup once: appliances, diet, allergies, dislikes | It is not asked again and can be edited |
 | US-4 | P0 | Make a plan from a budget, 1 to 7 days, chosen meals and food at home | A plan shows the real total against the budget |
 | US-5 | P0 | Be told honestly when the budget is too small | The shortfall is shown in pesos |
 | US-6 | P0 | Swap one meal | Only that meal changes; the total is recalculated |
-| US-7 | P0 | Tick off a grocery list split into Palengke and Supermarket | Ticks appear on the other phone |
-| US-8 | P0 | Read a recipe | Ingredients scale with servings; steps are shown |
+| US-7 | P0 | Tick off a grocery list split into Palengke and Supermarket | Ticks stay after the app is closed |
+| US-8 | P0 | Read a recipe | Amounts and steps are shown |
 | US-9 | P0 | See where a price came from and enter the price paid | The user's own price is used first |
+| US-10 | P0 | Get prices for where the phone is | The region comes from the phone's location, and the app works without it |
+| US-11 | P0 | Add a food that is not listed, and price any food without an official price | Only that account sees the food; new plans use it after it has a price |
+| US-12 | P1 | Set daily calories, with protein, fat and carbs for gym users | Phase 11 |
+| US-13 | P1 | Get plans that match the targets, and tap Eaten | Phase 12 |
 
 ### Quality targets
 
@@ -62,14 +66,14 @@ Filled from the project template and sized for a two-person app. IDs are used in
 
 ### Not in v1
 
-Calories and macros, dish photos, store logos, iPhone, Play Store, payments, notifications, automatic price updates.
+Shared plans, world dishes, barcode scanner, weight history, dish photos, store logos, iPhone, Play Store, payments, notifications, automatic price updates.
 
 ---
 
 # 2. Technical requirements
 
 ```
-Android app (Expo) --HTTPS--> Supabase: login, Postgres, realtime
+Android app (Expo) --HTTPS--> Supabase: login, Postgres
                                  |
                                  +--> Edge Functions --> Groq
 ```
@@ -97,7 +101,7 @@ Groq never supplies a price or a total.
 
 | ID | Rule |
 |---|---|
-| COST-1 | Price order: household price for the region, official regional price, then Metro Manila price with a label. DTI prices apply nationwide |
+| COST-1 | Price order: own price for the region, official regional price, nationwide price (DTI), Metro Manila price with a label, then own price from another region with a label |
 | COST-2 | Add up each ingredient across the whole plan before rounding |
 | COST-3 | Round up to what can be bought: `buy_step` in `ingredients` (100 g, one egg, or one whole pack) |
 | COST-4 | Food already at home costs nothing |
@@ -115,33 +119,34 @@ Groq never supplies a price or a total.
 
 | ID | Risk | Control |
 |---|---|---|
-| SEC-1 | Reading another household's data | Row-level security by household membership. Realtime sends only inserts and updates, because it does not apply row-level security to deletes |
+| SEC-1 | Reading another account's data | Row-level security by the account's own record in `households`, with one account per record. The server functions pass row-level security, so they leave out other accounts' own foods themselves. Realtime is not used |
 | SEC-2 | Groq key leak | Supabase secret only |
-| SEC-3 | Guessing invite codes | Long random code; joining goes through a database function |
-| SEC-4 | Using up the Groq quota | 10 requests per household per Manila day, new plans and swaps together, and one at a time. 30 new recipes per household per Manila day |
-| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Only the server writes plans and prices; in a plan, a member can change nothing but `ticked` |
+| SEC-3 | Withdrawn in phase 10: guessing invite codes | There are no codes, and nobody can join another account's record |
+| SEC-4 | Using up the Groq quota | 10 requests per account per Manila day, new plans and swaps together, and one at a time. 30 new recipes per account per Manila day |
+| SEC-5 | Instructions hidden in a dislike or dish name | Groq's answer must pass the ID, allergen and cost checks. Recipe steps must pass the allergen check. Groq gets the ID of an own food in a plan request, made only of letters, numbers and dashes, not its typed name. Only the server writes plans and prices; in a plan, the user can change nothing but `ticked` |
+| SEC-6 | Location privacy | Approximate location only, while the app is open. The phone looks up the place name. Only the region is saved |
 
 ---
 
 # 3. App flow and design
 
 ```
-Login -> Create or join household -> Setup -> Home
+Login -> Setup -> Home
 Home -> New plan -> Result -> Recipe
                          \-> Grocery list -> Price details
-Home -> Setup, invite code, log out
+Home -> Setup, update location, log out
 ```
 
 | ID | Screen | Stories |
 |---|---|---|
 | SCR-1 | Login, sign-up, password reset | US-1 |
-| SCR-2 | Create or join household | US-2 |
-| SCR-3 | Setup | US-3 |
-| SCR-4 | New plan | US-4 |
+| SCR-2 | Withdrawn in phase 10: create or join household | US-2 |
+| SCR-3 | Setup | US-3, US-10 |
+| SCR-4 | New plan | US-4, US-11 |
 | SCR-5 | Plan result | US-4, US-5, US-6 |
-| SCR-6 | Grocery list | US-7, US-9 |
+| SCR-6 | Grocery list | US-7, US-9, US-11 |
 | SCR-7 | Recipe | US-8 |
-| SCR-8 | Settings. This is Home: Edit setup, invite code, Add another household and Log out. There is no separate screen | US-2, US-3 |
+| SCR-8 | Settings. This is Home: Edit setup, prices near you and Log out. There is no separate screen | US-3, US-10 |
 
 Every screen has loading, empty, error and offline states. Buttons are disabled while a request runs.
 
@@ -168,7 +173,7 @@ No screen uses an unstyled system control. Each control is built once in `compon
 |---|---|---|
 | UI-1 | Default dropdown | Bottom sheet that slides up, with large rows, a tick on the choice, and search when there are more than 8 options |
 | UI-2 | Checkbox list | Tappable chips or cards with an icon and a clear selected state |
-| UI-3 | Number box for days and people | Day pills from 1 to 7; a plus and minus stepper for people |
+| UI-3 | Number box for days | Day pills from 1 to 7 |
 | UI-4 | Plain budget box | Large peso amount with a slider, also editable by typing |
 | UI-5 | System alert | Styled sheet for a decision, short toast for a result |
 | UI-6 | Spinner on a blank screen | Placeholder shapes in the layout of the coming content |
@@ -184,9 +189,9 @@ Money columns end in `_centavos` and are integers.
 
 | Table | Holds | Who can access |
 |---|---|---|
-| `households` | name, invite code, region, people, appliances, diet, allergies, dislikes | members |
-| `household_members` | user and household | members |
-| `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens | everyone signed in, read only |
+| `households` | the private record of one account: region, appliances, diet, allergies, dislikes. `people` is always 1 | its account |
+| `household_members` | which record belongs to which account, one each | its account |
+| `ingredients` | unit, `price_qty`, `buy_step`, market, food group, allergens, calories and macros when known, `household_id` for an own food | shared foods: everyone signed in, read only; own foods: their account can add and delete |
 | `price_sources` | name, area, report date, link | everyone signed in, read only |
 | `official_prices` | ingredient, source, price | everyone signed in, read only |
 | `household_prices` | ingredient, region, price paid, quantity it bought, date | members, read only |
@@ -209,7 +214,7 @@ Money columns end in `_centavos` and are integers.
 | DA Daily Price Index, 24 December 2026 | Average of 33 Metro Manila markets | Palengke items, sugar, oil |
 | DTI Suggested Retail Prices, 11 May 2026 | Nationwide | Supermarket items |
 
-78 ingredients have an official price. 10 do not: ground pepper, coconut milk, tofu, tomato sauce, spaghetti, bihon, canton, oyster sauce, oats and cheese. The app asks for these before using them.
+139 of the 256 ingredients have an official price. The other 117 do not, such as ground pepper, coconut milk, ground pork and tofu. A plan uses them only after the user types a price.
 
 DA prices are averages. DTI prices are suggestions. Neither promises what a given store charges.
 
@@ -223,14 +228,17 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 |---|---|---|---|---|---|---|
 | 1 | Plan and prices | Blueprint, 78 official prices, import script | A2, FAIL-4 | Every used price matches its PDF | | Done |
 | 2 | Budget and allergy code | Cost, price order and allergen checks | COST-1 to COST-5, NFR-3, NFR-4 | TEST-1 and TEST-3 pass | | Done |
-| 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone; the home-screen icon is checked in phase 10, because Expo Go shows its own | | Done |
+| 3 | App skeleton | Expo project, theme, app icon, login screen design, modern controls | SCR-1, A7, UI-1 to UI-7 | The app opens on an Android phone; the home-screen icon is checked in phase 13, because Expo Go shows its own | | Done |
 | 4 | Database | Tables, security rules, prices loaded | Section 4, SEC-1 | TEST-2 passes: 110 of 110 on hosted project `hfgrwayzvkekjvaoqoxr`, 88 ingredients loaded (78 priced, 10 unpriced), 0 test rows left | Supabase account | Done |
 | 5 | Accounts and household | Google and email login, password reset, invite code | US-1, US-2, SEC-3 | Two accounts share one household: checked on a Redmi Note 11 in Expo Go, with email login and password reset. Google login shows a "not ready yet" message until Google Cloud OAuth is set up | Google Cloud login (deferred) | Done, except Google login |
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited: checked on a Redmi Note 11 in Expo Go, including sheets that stay above the keyboard and the navigation bar, scroll to the last item, and close by handle, down arrow, dimmed area and Android Back | | Done |
 | 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass: `generate-plan` version 5 is live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 129 of 129, and 6 of 6 checks pass on a Redmi Note 11 in Expo Go | Groq API key | Done |
 | 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | A tick reaches a second member; an own price changes the total: `generate-plan` version 6, `get-recipe` version 1 and `save-price` version 1 are live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 159 of 159, and 7 of 7 checks pass on a Redmi Note 11 in Expo Go. The check with two real phones is in phase 10 | | Done |
 | 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open: `generate-plan` version 7, `get-recipe` version 2 and `save-price` version 2 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 143 of 143, TEST-2 passes 219 of 219, and the user confirmed all 13 phone checks on a Redmi Note 11 in Expo Go | | Done |
-| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data; a tick on one phone appears on the other | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | Next |
+| 10 | One person, location, more foods | Private account, region from the phone, 256 foods, own foods | US-3, US-9 to US-11, SEC-1, SEC-6 | `npm test` passes 154 of 154, TEST-2 with the live Groq checks passes 238 of 238, `generate-plan` version 10, `get-recipe` version 4 and `save-price` version 4 are live on `hfgrwayzvkekjvaoqoxr`, and all 5 phone checks pass on a Redmi Note 11 | | Done |
+| 11 | Dishes and daily targets | 307 Filipino dishes with macros, calorie and gym questions | US-12 | Every dish is read in full; targets are saved and can be edited | Licence of the dish source | Planned |
+| 12 | Matching plans and Eaten | Plans that meet the targets, a food log | US-13 | Calories within 5% when prices and budget allow it, and an honest shortfall when not | | Planned |
+| 13 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-13 | Installed on both phones; the full flow works on mobile data | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | Planned |
 
 Two defaults were approved in phase 6:
 
@@ -337,26 +345,63 @@ No test accounts remain on the hosted project.
 
 Known limits after phase 9:
 
-- In light mode, the Android navigation bar icons are white on white while a sheet is open. Phase 10 decides whether to add `expo-navigation-bar`.
+- In light mode, the Android navigation bar icons are white on white while a sheet is open. Phase 13 decides whether to add `expo-navigation-bar`.
 - `supabase db push --remote --include-seed` does not load an edited `supabase/seed.sql` again. It only updates the saved hash, so changed rows need a separate script.
 - The allergen tags on packaged food in `data/ingredients.csv` are broad estimates, not read from labels (A10).
 - A typed allergy only matches words in names. It accepts Latin letters, including `ñ`, and does not know other names for the same food.
 - Leaked-password protection is a setting in Supabase Auth, not in this repository, and still needs a decision.
-- The daily AI limits are per household, not per user (SEC-4).
 - Groq's limit of 8,000 tokens a minute still applies, failed recipes still count toward the 30 for the day, and saving a price still uses the food at home as it is now.
 - The grocery list is not saved on the phone, so it cannot be opened without a connection.
-- The check with two real phones is still open. It is part of phase 10.
 
-Phase 10 installs the APK directly. The Play Store is not part of v1.
+Phase 10 made the app private to one person, took the region from the phone and added foods. Two migrations are applied to the hosted project:
 
-Some login settings exist only in the Supabase dashboard, not in this repository. These are already configured: custom SMTP, using a Gmail App Password; the Reset Password email template, which shows `{{ .Token }}`; and the email OTP length, 6 digits. Set them again if the project is recreated. Only Google OAuth and `babueat://auth-callback` remain, for phase 10.
+- `20261229120000_one_person.sql` gives each account one record and removes invite codes, joining and Realtime. The hosted project had 2 accounts, 2 households and 3 memberships. Each account kept the household it created. No household or plan was deleted.
+- `20261229130000_regions_and_own_foods.sql` accepts all 18 regions, adds `open_my_household` and lets an account add its own foods.
+
+Decisions in phase 10:
+
+1. The table keeps the name `households`. It is the private record of one account.
+2. `PH` as a region means that the location is not known. Such an account sees nationwide and Metro Manila prices.
+3. The region is updated by the button in Setup and on Home, and before a new plan when location is already allowed. A saved plan does not change.
+4. Groq gets at most 80 foods in one request, because of its limit of 8,000 tokens a minute. Food at home, staples and own-priced foods come first. The others change every time.
+5. An own food can be deleted until a saved plan uses it.
+6. An own food needs an answer about allergens. A preset allergen in its name is tagged even when it was not chosen.
+7. "Garlic-Free" and "(No Egg)" are taken out of dish names before the allergy check. Groq added them against its instructions, and asking again went over its limit on a 7-day plan. The check itself did not change. Only one word is taken out: "(No Egg, With Garlic Sauce)" and "Garlic Free-Range Chicken" stay whole, so the check refuses them.
+8. "Food not listed" adds an own food. The shared list has 256 foods, and 139 of them have an official price.
+
+Results in phase 10:
+
+| Check | Result |
+|---|---|
+| `npm test` | 154 of 154 |
+| `npm run typecheck`, `npm run lint` | Pass |
+| `deno check` | 3 of 3 functions |
+| TEST-2 with the live Groq checks | 238 of 238, before the last change to dish names |
+| Live plan for 7 days | 6.3 s, before the last change to dish names |
+| `npm run test:rls -- --plan`, on `generate-plan` version 10 | 4 of 4: a plan for 1 day without egg, garlic and a typed ginger, in 7.2 s |
+| `npx expo export -p android` | Pass, before the last change to dish names |
+| Phone checks on the Redmi Note 11 | 5 of 5, confirmed by the user |
+
+The data from before the two migrations is saved outside the repository, in `C:\Users\chris\babueat-backups\before-one-person-2026-12-27.json`. It holds account data, so it must never be committed.
+
+Known limits after phase 10:
+
+- No regional price report is loaded, so the region changes only the labels and the user's own prices for now (A9).
+- The place name comes from the phone's own service, which can need a connection. When it fails, the last region stays.
+- Plans made before phase 10 keep their amounts for more than one person until a new plan is made. A swapped meal is for 1 person.
+- Google login does not work yet. The Google provider is off in Supabase, and `babueat://auth-callback` is not in its redirect URLs for the APK. Both are dashboard settings, and no code change is expected.
+- The allergen tags on packaged food are still broad estimates (A10).
+
+Phase 13 installs the APK directly. The Play Store is not part of v1.
+
+Some login settings exist only in the Supabase dashboard, not in this repository. These are already configured: custom SMTP, using a Gmail App Password; the Reset Password email template, which shows `{{ .Token }}`; and the email OTP length, 6 digits. Set them again if the project is recreated. Only Google OAuth and `babueat://auth-callback` remain. The user is setting them up, and Google login must then be tested again.
 
 ### What could go wrong
 
 | ID | Severity | Failure | Prevention | Test |
 |---|---|---|---|---|
 | FAIL-1 | Critical | An allergen reaches a plan | Filter before Groq, check again after | TEST-1: Groq's reply contains an allergen |
-| FAIL-2 | Critical | Another household's data is visible | SEC-1 | TEST-2: second account reads and writes the first one's rows |
+| FAIL-2 | Critical | Another account's data is visible | SEC-1 | TEST-2: second account reads and writes the first one's rows |
 | FAIL-3 | High | The total is lower than the real cost | COST-1 to COST-5 | TEST-3: packs, shared ingredients, missing price |
 | FAIL-4 | High | A price is matched to the wrong PDF row | The import stops unless exactly one row matches; prices are compared with the PDF | TEST-4: run the import script |
 | FAIL-5 | High | Groq is busy, slow or returns bad JSON | Retry message, nothing saved | TEST-5: simulate each case |

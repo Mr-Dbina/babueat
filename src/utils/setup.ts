@@ -1,10 +1,9 @@
 // Setup answers that need no phone (US-3), so Node can test this file.
-import { ALLERGEN_WORDS, CUSTOM, isKnownAllergy, type Region } from '../../supabase/functions/_shared/budget.ts';
+import { ALLERGEN_WORDS, CUSTOM, isKnownAllergy } from '../../supabase/functions/_shared/budget.ts';
 
 const MAX_DIET = 200;
 /** A choice on the screen only. The database stores it as an empty list. */
 export const NO_ALLERGIES = 'none';
-export const PEOPLE = { min: 1, max: 12 };
 
 export const APPLIANCES = [
   { value: 'stove', label: 'Stove' },
@@ -47,16 +46,14 @@ export function allergyLabel(id: string) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-type SetupRow = { region: Region; people: number; appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[] };
+type SetupRow = { appliances: string[]; diet: string | null; allergies: string[]; dislikes: string[] };
 export type SetupForm = Omit<SetupRow, 'diet'> & { diet: string };
 
-/** Every household starts without appliances, and the form does not save without one. */
+/** Every account starts without appliances, and the form does not save without one. */
 export const setupDone = ({ appliances }: Pick<SetupRow, 'appliances'>) => appliances.length > 0;
 
 export function setupForm(row: SetupRow): SetupForm {
   return {
-    region: row.region,
-    people: row.people,
     appliances: row.appliances,
     diet: row.diet ?? '',
     // Before the first save, an empty list means that nobody was asked yet.

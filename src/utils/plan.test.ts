@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createClient } from '@supabase/supabase-js';
-import { budgetLine, mealsByDay, requestPlan, requestPrice, requestRecipe, scaleQty } from './plan.ts';
+import { budgetLine, mealsByDay, requestPlan, requestPrice, requestRecipe } from './plan.ts';
 
 const functions = (send: typeof fetch) => createClient('http://localhost', 'key', { global: { fetch: send } }).functions;
 const answer = (status: number, body: unknown) => functions(async () => Response.json(body, { status }));
@@ -57,14 +57,4 @@ test('requestRecipe and requestPrice return the answer, and explain an error', a
   const price = { household_id: 'x', ingredient_id: 'rice', price_centavos: 100, price_qty: 1 };
   assert.deepEqual(await requestPrice(answer(200, { total_centavos: 5 }), price), { total_centavos: 5 });
   await assert.rejects(requestPrice(answer(409, { code: 'already_running' }), price), /price is being saved/);
-});
-
-test('scaleQty follows the servings and never gives nothing', () => {
-  assert.equal(scaleQty(200, 2, 4, 'g'), 400);
-  assert.equal(scaleQty(100, 3, 1, 'g'), 33);
-  assert.equal(scaleQty(3, 2, 1, 'pc'), 1.5);
-  assert.equal(scaleQty(1, 12, 1, 'pc'), 0.5);
-  assert.equal(scaleQty(1, 12, 1, 'ml'), 1);
-  // A meal without a saved size.
-  assert.equal(scaleQty(200, 0, 2, 'g'), 400);
 });

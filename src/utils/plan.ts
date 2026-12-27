@@ -46,9 +46,3 @@ export function budgetLine(total_centavos: number, budget_centavos: number) {
   const short = total_centavos > budget_centavos;
   return { short, text: `${formatPeso(Math.abs(budget_centavos - total_centavos))} ${short ? 'short' : 'left'}` };
 }
-
-/** An amount for another number of people. Pieces go to the nearest half, and everything else to a whole number. */
-export function scaleQty(qty: number, from: number, to: number, unit: 'g' | 'ml' | 'pc'): number {
-  const step = unit === 'pc' ? 0.5 : 1;
-  return Math.max(step, Math.round((qty * to) / Math.max(1, from || 1) / step) * step);
-}

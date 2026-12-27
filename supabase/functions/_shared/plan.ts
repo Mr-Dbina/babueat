@@ -1,7 +1,7 @@
 // Makes a plan or swaps one meal (API-1). Groq only chooses dishes: every ID, allergen and price is checked here.
 // The database and the network are passed in, so Node can test every rule.
 import {
-  allergyName, allowedIngredients, mealProblems, planCost,
+  allergyName, allowedIngredients, mealProblems, OWN_PRICE, planCost,
   type Amount, type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type PricedIngredient, type Region,
 } from './budget.ts';
 
@@ -93,12 +93,28 @@ export const applianceNames = (ids: string[]) => ids.map((id) => APPLIANCE_NAMES
 
 const slotKey = ({ day, meal }: Slot) => `day${day}_${meal}`;
 
+// Used in most dishes, so Groq always gets them.
+const STAPLES = ['rice-regular', 'egg-medium', 'garlic', 'onion-red', 'tomato', 'oil-palm', 'salt', 'soy-sauce', 'vinegar', 'patis'];
+// About 20 tokens each. With more, a plan for 7 days is over Groq's limit for one minute.
+const MAX_FOODS = 80;
+
+/** The foods to show Groq: what is at home or has an own price, then staples, then others that change every time. */
+export function foodsToOffer(allowed: PricedIngredient[], pantry: Amount[], random = Math.random): PricedIngredient[] {
+  if (allowed.length <= MAX_FOODS) return allowed;
+  const rank = ({ id, price }: PricedIngredient) => {
+    if (pantry.some((p) => p.ingredient_id === id)) return 0;
+    if (STAPLES.includes(id)) return 1;
+    return price.label.startsWith(OWN_PRICE) ? 2 : 3 + random();
+  };
+  return allowed.map((food) => ({ food, place: rank(food) })).sort((a, b) => a.place - b.place).slice(0, MAX_FOODS).map(({ food }) => food);
+}
+
 function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: number, feedback: string) {
   const { people, appliances, diet, allergies } = job.setup;
   const units = new Map(job.ingredients.map((i) => [i.id, i.unit]));
   const home = job.pantry.filter((p) => allowed.some((i) => i.id === p.ingredient_id));
   const text = [
-    `Choose affordable home-style Filipino meals for ${people} people.`,
+    `Choose affordable home-style Filipino meals for ${people} ${people === 1 ? 'person' : 'people'}.`,
     `Meals to choose: ${job.slots.map(slotKey).join(', ')}.`,
     job.replaced !== null && `This replaces ${JSON.stringify(job.replaced)}. Choose a different dish.`,
     job.kept.length > 0 && `Already in the plan, do not repeat: ${JSON.stringify([...new Set(job.kept.map((m) => m.dish))])}.`,
@@ -148,6 +164,13 @@ function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: numbe
 }
 export type Ask = (request: ReturnType<typeof groqRequest>) => Promise<string>;
 
+/**
+ * Takes "Garlic-Free" and "(No Egg)" out of a dish name. Groq adds them even when told not to, and asking again can go over its limit.
+ * What is left still goes through the allergy check, and so do the ingredients.
+ */
+const cleanName = (name: string) => name
+  .replace(/\((?:no|without) \p{L}+\)|\(?\p{L}+[-\u2010\u2011 ]free\b(?![-\u2010\u2011 ](?:range|from))\)?/giu, ' ').replace(/\s+/g, ' ').trim();
+
 /** Reads Groq's answer without trusting its shape. `meals` are safe to save. `refused` must be chosen again. */
 function readReply(text: string, job: Job, allowed: PricedIngredient[]) {
   let answer: unknown;
@@ -169,7 +192,7 @@ function readReply(text: string, job: Job, allowed: PricedIngredient[]) {
       continue;
     }
     const { dish: name, ingredients } = found as Meal;
-    const dish = name.trim();
+    const dish = cleanName(name);
     const meal = { ...slot, dish, ingredients: ingredients.map(({ ingredient_id, qty }) => ({ ingredient_id, qty })) };
     const wrong = mealProblems([meal], allowed, job.setup.allergies);
     if (!dish || dish.length > 200) wrong.push('a dish name was empty or too long');
@@ -190,6 +213,7 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
   // A meal that stays may use food that was disliked later. It may not use food that became an allergy.
   const priced = allowedIngredients(ingredients, { ...setup, dislikes: [] }, official, household);
   if (mealProblems(kept, priced, setup.allergies).length) throw new PlanError('setup_changed');
+  const offered = foodsToOffer(allowed, pantry);
   const cost = (meals: PlanMeal[]) => planCost(meals, priced, pantry, budget_centavos);
 
   let first: Plan | undefined;
@@ -202,7 +226,7 @@ export async function choosePlan(job: Job, ask: Ask): Promise<Plan> {
     const left = Math.max(0, budget_centavos - cost(now.kept).total_centavos);
     let text: string;
     try {
-      text = await ask(groqRequest(now, allowed, left, feedback));
+      text = await ask(groqRequest(now, offered, left, feedback));
     } catch (e) {
       if (first) return first;
       throw e;

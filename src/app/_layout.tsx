@@ -52,7 +52,6 @@ function Screens() {
         <Stack.Screen name="reset-password" />
       </Stack.Protected>
       <Stack.Protected guard={screen === 'home'}>
-        <Stack.Screen name="add-household" />
         <Stack.Screen name="setup" />
         <Stack.Screen name="new-plan" />
         <Stack.Screen name="plan" />

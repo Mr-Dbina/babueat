@@ -30,7 +30,7 @@ async function loadPlan(householdId: string) {
 }
 type Plan = NonNullable<Awaited<ReturnType<typeof loadPlan>>>;
 
-/** SCR-5: the household's current plan against its budget (US-4, US-5), with a swap for each meal (US-6). */
+/** SCR-5: the current plan against its budget (US-4, US-5), with a swap for each meal (US-6). */
 export function PlanScreen({ householdId }: { householdId: string }) {
   const router = useRouter();
   const { bottom } = useSafeAreaInsets();
@@ -53,7 +53,7 @@ export function PlanScreen({ householdId }: { householdId: string }) {
         {stale && <NotUpdated />}
         {data.plan ? <Result householdId={householdId} foods={data.foods} plan={data.plan} onPlan={(plan) => setData((now) => ({ ...now, plan }))} /> : (
           <View style={styles.card}>
-            <Txt color={colors.mute}>Your household has no plan yet.</Txt>
+            <Txt color={colors.mute}>You have no plan yet.</Txt>
             <Button label="New plan" onPress={() => router.replace('/new-plan')} />
           </View>
         )}
@@ -143,7 +143,7 @@ function Result({ householdId, foods, plan, onPlan }: ResultProps) {
       <DecisionSheet
         visible={asking}
         title="Swap this meal?"
-        message={`${chosen?.dish ?? 'This meal'} will be replaced for everyone in the household. This uses one of today’s 10 requests.`}
+        message={`${chosen?.dish ?? 'This meal'} will be replaced. This uses one of today’s 10 requests.`}
         confirmLabel="Swap meal"
         cancelLabel="Keep it"
         onConfirm={() => chosen && swap(chosen.id)}

@@ -29,11 +29,23 @@ const meal = (...pairs: [string, number][]): Meal =>
   ({ dish: 'Test dish', ingredients: pairs.map(([ingredient_id, qty]) => ({ ingredient_id, qty })) });
 
 // COST-1: price order
+test('without an official price, an own price from another region is used and labelled', () => {
+  const sauce = { ...rice, id: 'my-sauce', price_qty: null, buy_step: null };
+  const p = choosePrice(sauce, 'NCR', prices, [own('my-sauce', 4500, 250, 'BICOL')]);
+  assert.deepEqual([p?.price_centavos, p?.buy_step, p?.label], [4500, 250, 'Your price, Bicol']);
+  assert.equal(choosePrice(sauce, 'NCR', prices, [own('my-sauce', 4500, 250, 'BICOL', '2026-12-26'), own('my-sauce', 5000, 250)])?.label, 'Your price');
+});
+
+test('without a location, nationwide prices come before Metro Manila', () => {
+  assert.equal(choosePrice(rice, 'PH', prices, [])?.label, 'Metro Manila price');
+  assert.equal(choosePrice(soy, 'PH', prices, [])?.label, 'Suggested price');
+});
+
 test('own price for the region comes first', () => {
   assert.deepEqual(choosePrice(rice, 'NCR', prices, [own('rice', 4500, 1000)]),
     { price_centavos: 4500, price_qty: 1000, buy_step: 100, label: 'Your price', date: '2026-12-25' });
 });
-test('own price from another region is ignored', () => {
+test('own price from another region never beats an official price', () => {
   assert.equal(choosePrice(rice, 'NCR', prices, [own('rice', 4500, 1000, 'BICOL')])?.price_centavos, 5000);
 });
 test('Bicol uses the Bicol report when there is one', () => {
@@ -179,7 +191,7 @@ test('1 day and 7 days of the same meals', () => {
 });
 
 // The real data files
-test('the real price files give 78 usable ingredients in both regions, with known allergens', () => {
+test('the real price files give 139 usable ingredients in every region, with known allergens', () => {
   const rows = (path: string) => {
     const [head, ...lines] = readFileSync(new URL(`../../../data/${path}`, import.meta.url), 'utf8').trim().split(/\r?\n/)
       .map((line) => [...line.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^,]*))/g)].map((m) => m[1] ?? m[2]));
@@ -192,7 +204,7 @@ test('the real price files give 78 usable ingredients in both regions, with know
   });
   const real = rows('ingredients.csv').map((r) =>
     ingredient(r.id, Number(r.price_qty) || null, Number(r.buy_step) || null, r.allergens ? r.allergens.split('|') : []));
-  assert.equal(real.length, 88);
+  assert.equal(real.length, 256);
   for (const i of real) for (const a of i.allergens) assert.ok(ALLERGENS.includes(a), `${i.id}: ${a}`);
   // Food in the real list for each new preset that has any.
   const blocked = (allergy: string) => real.filter((i) => hasAllergen(i, [allergy])).map((i) => i.id);
@@ -201,7 +213,12 @@ test('the real price files give 78 usable ingredients in both regions, with know
     assert.ok(blocked(allergy).includes(id), `${allergy}: ${id}`);
   }
   assert.ok(!blocked('potato').includes('kamote'));
-  for (const region of ['NCR', 'BICOL'] as const) {
-    assert.equal(allowedIngredients(real, { region, allergies: [], dislikes: [] }, realPrices, []).length, 78);
+  for (const region of ['NCR', 'BICOL', 'PH'] as const) {
+    assert.equal(allowedIngredients(real, { region, allergies: [], dislikes: [] }, realPrices, []).length, 139);
   }
+});
+
+test('rice flour and coconut cream do not count as wheat and milk', () => {
+  assert.deepEqual(allergensInText('Bibingka with rice flour and coconut cream', ['wheat', 'milk', 'coconut']), ['coconut']);
+  assert.deepEqual(allergensInText('Rice flour and wheat flour with cream', ['wheat', 'milk']), ['wheat', 'milk']);
 });

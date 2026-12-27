@@ -44,7 +44,6 @@ function must<R extends Result>(name: string, { data, error }: R): NonNullable<R
 }
 
 const userIds: string[] = [];
-const clients: SupabaseClient[] = [];
 const householdIds: string[] = [];
 
 async function newMember(label: string) {
@@ -54,10 +53,10 @@ async function newMember(label: string) {
   if (!user) throw new Error('create test account: no user');
   userIds.push(user.id);
   const db = client(publishableKey!);
-  clients.push(db);
   must('sign in', await db.auth.signInWithPassword({ email, password }));
-  const household: string = must('create household', await db.rpc('create_household', { household_name: `TEST-2 ${label}`, household_region: 'NCR' }));
+  const { id: household } = must('open the record', await db.rpc('open_my_household').returns<{ id: string }>()) as { id: string };
   householdIds.push(household);
+  must('set the region', await db.from('households').update({ region: 'NCR' }).eq('id', household).select());
   return { db, household, userId: user.id };
 }
 
@@ -125,7 +124,7 @@ async function run() {
     const changed = await a.db.from(table).update(change).eq('household_id', a.household).select();
     check(`A changes ${table}`, !changed.error && changed.data?.length === 1, changed.error ?? '');
   }
-  const setup = await a.db.from('households').update({ people: 2, allergies: ['peanut'] }).eq('id', a.household).select();
+  const setup = await a.db.from('households').update({ region: 'BICOL', allergies: ['peanut'] }).eq('id', a.household).select();
   check('A changes the setup', !setup.error && setup.data?.length === 1, setup.error ?? '');
   const ticked = await a.db.from('grocery_items').update({ ticked: true }).eq('plan_id', planA).select();
   check('A ticks groceries', !ticked.error && ticked.data?.length === 2, ticked.error ?? '');
@@ -167,7 +166,10 @@ async function run() {
     }
     refused(`A moves a ${table} row to B`, await a.db.from(table).update({ household_id: b.household }).eq('household_id', a.household), DENIED);
   }
-  noRows("B changes A's setup", await b.db.from('households').update({ name: 'Taken' }).eq('id', a.household).select());
+  refused('A changes the number of people', await a.db.from('households').update({ people: 2 }).eq('id', a.household), DENIED);
+  refused('the server saves 2 people', await admin.from('households').update({ people: 2 }).eq('id', a.household), BAD_VALUE);
+  refused('a region that does not exist', await a.db.from('households').update({ region: 'MARS' }).eq('id', a.household), BAD_VALUE);
+  noRows("B changes A's setup", await b.db.from('households').update({ region: 'CAR' }).eq('id', a.household).select());
   noRows("B ticks A's groceries", await b.db.from('grocery_items').update({ ticked: false }).eq('household_id', a.household).select());
 
   console.log('\nHouseholds and memberships change only through the functions');
@@ -176,24 +178,31 @@ async function run() {
   refused("B removes A's membership", await b.db.from('household_members').delete().eq('household_id', a.household), DENIED);
   refused('A adds a household directly', await a.db.from('households').insert({ name: 'Direct', region: 'NCR' }), DENIED);
   refused('A deletes a household', await a.db.from('households').delete().eq('id', a.household), DENIED);
-  refused('A picks an invite code', await a.db.from('households').update({ invite_code: 'EASY' }).eq('id', a.household), DENIED);
+  refused('the server adds a second account to a record', await admin.from('household_members').insert({ household_id: a.household, user_id: b.userId }), DUPLICATE);
+  const again = await Promise.all([a.db.rpc('open_my_household'), a.db.rpc('open_my_household')]);
+  check('opening the record again returns the same one', again.every((r) => !r.error && (r.data as unknown as Row).id === a.household), again);
+  for (const [name, args] of [['create_household', { household_name: 'x', household_region: 'NCR' }], ['join_household_by_invite_code', { code: 'x' }]] as const) {
+    const gone = await b.db.rpc(name, args);
+    check(`${name} is gone`, gone.error?.code === 'PGRST202', gone);
+  }
 
   console.log('\nNobody signed in');
   for (const table of [...MEMBER_TABLES, ...CATALOG]) refused(`nobody reads ${table}`, await nobody.from(table).select(), DENIED);
   for (const [table, row] of sampleRows(a.household, planA)) refused(`nobody adds to ${table}`, await nobody.from(table).insert(row), DENIED);
-  refused('nobody creates a household', await nobody.rpc('create_household', { household_name: 'x', household_region: 'NCR' }), DENIED);
-  refused('nobody joins a household', await nobody.rpc('join_household_by_invite_code', { code: 'x' }), DENIED);
+  refused('nobody opens a record', await nobody.rpc('open_my_household'), DENIED);
 
   console.log('\nPrices are loaded and read only');
   const catalog: Record<string, Row[]> = readCatalog();
   const sorted = (list: Row[]) => list.map((r) => JSON.stringify(Object.entries(r).sort())).sort();
   for (const table of CATALOG) {
-    const found = must(`read ${table}`, await a.db.from(table).select()) as Row[];
+    const found = must(`read ${table}`, await a.db.from(table).select(Object.keys(catalog[table][0]).join(','))) as unknown as Row[];
     check(`${table} matches the ${catalog[table].length} rows in data/`, isDeepStrictEqual(sorted(found), sorted(catalog[table])), `found ${found.length}`);
     const key = table === 'official_prices' ? 'ingredient_id' : 'id';
     refused(`A adds to ${table}`, await a.db.from(table).insert(catalog[table][0]), DENIED);
     refused(`A changes ${table}`, await a.db.from(table).update({ [key]: 'x' }).eq(key, 'no-such-row'), DENIED);
-    refused(`A deletes from ${table}`, await a.db.from(table).delete().eq(key, 'no-such-row'), DENIED);
+    // Own foods may be deleted, so for this table the rules answer and not the grants.
+    if (table === 'ingredients') noRows('A deletes a shared food', await a.db.from(table).delete().eq('id', 'oats').select());
+    else refused(`A deletes from ${table}`, await a.db.from(table).delete().eq(key, 'no-such-row'), DENIED);
   }
 
   console.log('\nBad values are refused');
@@ -209,28 +218,6 @@ async function run() {
 
   check("A's data is unchanged after all of this", isDeepStrictEqual(await everything(a.db, a.household), before));
 
-
-  console.log('\nInvite codes');
-  const [{ invite_code }] = must('read invite code', await a.db.from('households').select('invite_code').eq('id', a.household));
-  check('the code is long', /^[0-9A-F]{20}$/.test(invite_code));
-  for (const code of ['', 'WRONG', '0'.repeat(20), invite_code.slice(0, 19), '%']) {
-    const { data, error } = await b.db.rpc('join_household_by_invite_code', { code });
-    check(`wrong code of ${code.length} characters returns nothing`, !error && data === null, { data, error });
-  }
-  noRows('B still cannot read the household', await b.db.from('households').select().eq('id', a.household));
-  const typed = invite_code.toLowerCase().replace(/(.{5})(?=.)/g, '$1-');
-  for (const attempt of ['joins', 'joins twice']) {
-    const { data, error } = await b.db.rpc('join_household_by_invite_code', { code: typed });
-    check(`B ${attempt} with the right code`, !error && data === a.household, error ?? '');
-  }
-  const shared = await b.db.from('plans').select().eq('id', planA);
-  check("B now sees A's plan", !shared.error && shared.data?.length === 1, shared.error ?? '');
-  const members = await a.db.from('household_members').select().eq('household_id', a.household);
-  check('the household has two members', members.data?.length === 2, members.error ?? '');
-  for (const table of MEMBER_WRITES) {
-    const removed = await b.db.from(table).delete().eq('household_id', a.household).select();
-    check(`a member deletes from ${table}`, !removed.error && removed.data?.length === 1, removed.error ?? '');
-  }
 }
 
 /** TEST-1 and TEST-6 in the database. It checks the last rules itself, whatever the server code does. */
@@ -405,55 +392,59 @@ async function serverFunctions() {
   must('no allergy', await db.from('households').update({ allergies: [] }).eq('id', household).select());
 }
 
-/** US-7: a tick reaches another signed-in member over Realtime, and nobody outside the household. */
-async function ticksArrive() {
-  console.log('\nRealtime');
-  const [a, b, outsider] = await Promise.all([newMember('sender'), newMember('receiver'), newMember('listener')]);
-  const plan: string = must('a plan', await save(a.household, newPlan()));
-  const [{ invite_code }] = must('read invite code', await a.db.from('households').select('invite_code'));
-  must('B joins', await b.db.rpc('join_household_by_invite_code', { code: invite_code }));
-  const listen = async (db: SupabaseClient) => {
-    const events: Row[] = [];
-    await new Promise<void>((resolve, reject) => {
-      const late = setTimeout(() => reject(new Error('Realtime did not start within 20 seconds')), 20_000);
-      db.channel(`test:${randomUUID()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, event: e.eventType, ...e.new }))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, event: e.eventType, ...e.new }))
-        // Without a filter, as an attacker would: row-level security does not cover these events.
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'grocery_items' }, (e) => events.push({ table: e.table, event: e.eventType, ...e.old }))
-        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'plans' }, (e) => events.push({ table: e.table, event: e.eventType, ...e.old }))
-        .on('system', {}, (e) => {
-          clearTimeout(late);
-          if (e.status === 'ok') resolve();
-          else reject(new Error(`Realtime: ${e.message}`));
-        })
-        .subscribe();
-    });
-    return events;
-  };
-  const [seen, leaked] = await Promise.all([listen(b.db), listen(outsider.db)]);
-  const until = async (found: () => boolean) => {
-    for (const end = Date.now() + 15_000; !found() && Date.now() < end;) await new Promise((resolve) => setTimeout(resolve, 100));
-    return found();
-  };
-  const began = Date.now();
-  must('A ticks the eggs', await a.db.from('grocery_items').update({ ticked: true }).eq('plan_id', plan).eq('ingredient_id', 'egg-medium').select());
-  const arrived = await until(() => seen.some((e) => e.table === 'grocery_items' && e.ingredient_id === 'egg-medium' && e.ticked === true));
-  check(`client B receives client A's tick, ${Date.now() - began} ms`, arrived, seen);
-  const { error } = await savePrice(a.household, { total_centavos: 4200, groceries: [eggs(2), rice] });
-  check('client B receives the new total', !error && await until(() => seen.some((e) => e.table === 'plans' && e.total_centavos === 4200)), seen);
-  // This list has no rice, so its row is deleted. The changed plan is what tells the other phone to load the list again.
-  const removed = await savePrice(a.household, { total_centavos: 1800, groceries: [eggs(2)] });
-  check('client B is told to refresh when a grocery is removed', !removed.error &&
-    await until(() => seen.some((e) => e.table === 'plans' && e.event === 'UPDATE' && e.total_centavos === 1800)), { removed, seen });
-  const left = must('B reads the list', await b.db.from('grocery_items').select('ingredient_id').eq('plan_id', plan));
-  check('client B then reads the list without that grocery', isDeepStrictEqual(left, [{ ingredient_id: 'egg-medium' }]), left);
-  // The same changes would have reached the outsider by now.
-  await new Promise((resolve) => setTimeout(resolve, 2000));
-  const deletes = (events: Row[]) => events.filter((e) => e.event === 'DELETE');
-  check(`SEC-1: an outsider receives 0 DELETE events, got ${deletes(leaked).length}`, deletes(leaked).length === 0, deletes(leaked));
-  check(`SEC-1: a member receives 0 DELETE events, got ${deletes(seen).length}`, deletes(seen).length === 0, deletes(seen));
-  check('blocked: someone outside the household receives nothing', leaked.length === 0, leaked);
+/** Two first calls at the same moment must not make two records. */
+async function firstOpen() {
+  console.log('\nFirst open');
+  const email = `test2-first-${randomUUID()}@example.com`;
+  const password = randomUUID();
+  const { user } = must('create test account', await admin.auth.admin.createUser({ email, password, email_confirm: true }));
+  userIds.push(user!.id);
+  const db = client(publishableKey!);
+  must('sign in', await db.auth.signInWithPassword({ email, password }));
+  const opened = await Promise.all(Array.from({ length: 5 }, () => db.rpc('open_my_household')));
+  const ids = new Set(opened.map((r) => (r.data as unknown as Row | null)?.id));
+  householdIds.push(...[...ids].filter((id) => typeof id === 'string'));
+  check('5 first calls at once make one record', opened.every((r) => !r.error) && ids.size === 1, opened);
+  const [row] = must('read it', await db.from('households').select('region, people, appliances'));
+  check('a new record has no location and no answers', isDeepStrictEqual(row, { region: 'PH', people: 1, appliances: [] }), row);
+}
+
+/** Foods that one account adds. The service key passes the rules, so the server functions are tried too. */
+async function ownFoods() {
+  const [a, b] = await Promise.all([newMember('food-a'), newMember('food-b')]);
+  console.log('\nOwn foods');
+  const id = `own-test-${randomUUID().slice(0, 8)}`;
+  const food = { id, name: 'Test bar', market: 'supermarket', food_group: 'own', unit: 'g', household_id: a.household, allergens: ['milk'] };
+  const added = await a.db.from('ingredients').insert(food).select('id');
+  check('A adds a food', !added.error && added.data?.length === 1, added);
+  noRows('B reads it', await b.db.from('ingredients').select().eq('id', id));
+  noRows('B deletes it', await b.db.from('ingredients').delete().eq('id', id).select());
+  refused('B puts it in food at home', await b.db.from('pantry_items').insert({ household_id: b.household, ingredient_id: id, qty: 1 }), DENIED);
+  refused("B adds a food to A's list", await b.db.from('ingredients').insert({ ...food, id: `${id}b` }), DENIED);
+  refused('A adds a shared food', await a.db.from('ingredients').insert({ ...food, id: 'test-shared', household_id: null }), DENIED);
+  refused('A changes a food', await a.db.from('ingredients').update({ allergens: [] }).eq('id', id), DENIED);
+  refused('nobody adds a food', await nobody.from('ingredients').insert({ ...food, id: `${id}c` }), DENIED);
+  for (const [name, change] of [
+    ['an own food with a shared ID', { id: 'test-shared' }], ['a name of 1 letter', { name: 'x' }], ['an unknown allergen', { allergens: ['dust'] }],
+    ['half of the nutrition', { kcal: 10 }], ['negative calories', { kcal: -1, protein_g: 0, carbs_g: 0, fat_g: 0 }],
+  ] as const) refused(name, await a.db.from('ingredients').insert({ ...food, id: `${id}d`, ...change }), BAD_VALUE);
+
+  const price = { ingredient_id: id, price_centavos: 5000, price_qty: 100 };
+  const stolen = await invoke(b.db, 'save-price', { household_id: b.household, ...price });
+  check("blocked: B prices A's food", stolen.code === 'invalid_input', stolen);
+  const priced = await invoke(a.db, 'save-price', { household_id: a.household, ...price });
+  check('A prices the food', !priced.code, priced);
+  const pantry = await a.db.from('pantry_items').insert({ household_id: a.household, ingredient_id: id, qty: 5 }).select();
+  check('A puts it in food at home', !pantry.error, pantry);
+  const plan = { ...newPlan(), groceries: [{ ...rice, ingredient_id: id }], meals: [{ day: 1, meal: 'snack', dish: 'Test bar', ingredients: [{ ingredient_id: id, qty: 100 }] }] };
+  must('a plan with it', await save(a.household, { ...plan, allergies: [] }));
+  noRows('A deletes a food that a plan uses', await a.db.from('ingredients').delete().eq('id', id).select());
+  const spare = { ...food, id: `${id}e`, name: 'Spare bar' };
+  must('another food', await a.db.from('ingredients').insert(spare).select('id'));
+  const spared = await invoke(a.db, 'save-price', { household_id: a.household, ...price, ingredient_id: spare.id });
+  const gone = await a.db.from('ingredients').delete().eq('id', spare.id).select('id');
+  const left = must('read prices', await a.db.from('household_prices').select('id').eq('ingredient_id', spare.id));
+  check('A deletes an unused food together with its price', !spared.code && gone.data?.length === 1 && left.length === 0, { spared, gone, left });
 }
 
 /** Real plans from Groq. Its free plan allows 8,000 tokens a minute, so it waits between plans. */
@@ -461,7 +452,7 @@ async function realPlans() {
   const one = process.argv.includes('--plan');
   const live = one || process.argv.includes('--live');
   const { db, household } = await newMember('plans');
-  must('setup', await db.from('households').update({ people: 2, appliances: ['stove'], allergies: ['egg', 'garlic', 'other:ginger'] }).eq('id', household).select());
+  must('setup', await db.from('households').update({ appliances: ['stove'], allergies: ['egg', 'garlic', 'other:ginger'] }).eq('id', household).select());
   const ask = async (body: Row) => {
     const began = Date.now();
     const { error } = await db.functions.invoke('generate-plan', { body });
@@ -523,14 +514,12 @@ async function cleanUp() {
 try {
   // Each part has its own households, so they run at the same time.
   const groqOnly = process.argv.includes('--live') || process.argv.includes('--plan');
-  const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, ticksArrive];
+  const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, firstOpen, ownFoods];
   if (process.argv.includes('--plans') || groqOnly) parts.push(realPlans);
   for (const part of await Promise.allSettled(parts.map((start) => start()))) {
     if (part.status === 'rejected') failures.push(`Stopped early: ${part.reason instanceof Error ? part.reason.message : part.reason}`);
   }
 } finally {
-  // An open Realtime connection would keep this script running.
-  for (const db of clients) db.realtime.disconnect();
   await cleanUp();
 }
 console.log(`\n${passed} passed, ${failures.length} failed`);

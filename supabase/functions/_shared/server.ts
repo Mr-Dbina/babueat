@@ -37,7 +37,9 @@ export async function finishRequest(id: string) {
 export async function loadHousehold(household_id: string) {
   const [setup, ingredients, prices, household, pantry] = await Promise.all([
     db.from('households').select('region, people, appliances, diet, allergies, dislikes').eq('id', household_id).single(),
-    db.from('ingredients').select('id, name, unit, price_qty, buy_step, allergens').order('id'),
+    db.from('ingredients').select('id, name, unit, price_qty, buy_step, allergens')
+      // This key passes the security rules, so another account's own foods must be left out here.
+      .or(`household_id.is.null,household_id.eq.${household_id}`).order('id'),
     db.from('official_prices').select('ingredient_id, price_centavos, price_sources(area, report_date)'),
     db.from('household_prices').select('ingredient_id, region, price_centavos, price_qty, paid_on').eq('household_id', household_id)
       .order('paid_on', { ascending: false }),

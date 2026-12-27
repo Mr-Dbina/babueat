@@ -7,9 +7,9 @@ import { Awning } from '@/components/awning';
 import { Button } from '@/components/button';
 import { Chips } from '@/components/chips';
 import { Field } from '@/components/field';
+import { RegionCard } from '@/components/region-card';
 import { Select } from '@/components/select';
 import { Sheet } from '@/components/sheet';
-import { Stepper } from '@/components/stepper';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
 import { HOUSEHOLD_COLUMNS, useAccount, type Household } from '@/hooks/use-account';
@@ -18,23 +18,21 @@ import { useSubmit } from '@/hooks/use-submit';
 import { LoadingScreen, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
 import { logOut } from '@/utils/auth';
-import { REGIONS } from '@/utils/household';
 import { loadFoods, type Food } from '@/utils/ingredients';
 import { problemText } from '@/utils/messages';
 import {
-  ALLERGIES, allergyLabel, applianceLabel, APPLIANCES, OTHER, PEOPLE, pickAllergies, readCustomAllergy, setupForm, setupProblems, setupRow, toggle, type SetupForm,
+  ALLERGIES, allergyLabel, applianceLabel, APPLIANCES, OTHER, pickAllergies, readCustomAllergy, setupForm, setupProblems, setupRow, toggle, type SetupForm,
 } from '@/utils/setup';
 import { supabase } from '@/utils/supabase';
 
-type Props = { householdId: string; /** Nobody has finished this household's setup yet. */ first?: boolean };
+type Props = { householdId: string; /** Setup was never finished. */ first?: boolean };
 
-/** SCR-3: the answers that every plan uses (US-3). Give it the household ID as `key` too. */
+/** SCR-3: the answers that every plan uses (US-3). Give it the ID as `key` too. */
 export function SetupScreen({ householdId, first = false }: Props) {
   const { householdChanged } = useAccount();
   const router = useRouter();
 
   // Always asks the server, so saving cannot bring back answers that another phone has changed since.
-  // shortcut: two people editing at the same moment, the last save wins. Compare versions if that ever matters.
   const load = useCallback(async () => {
     const [{ data, error }, foods] = await Promise.all([
       supabase.from('households').select(HOUSEHOLD_COLUMNS).eq('id', householdId).single(),
@@ -58,7 +56,7 @@ export function SetupScreen({ householdId, first = false }: Props) {
 }
 
 function Form({ household, foods, first }: { household: Household; foods: Food[]; first: boolean }) {
-  const { user, households, openHousehold, householdChanged } = useAccount();
+  const { user, householdChanged } = useAccount();
   const { bottom } = useSafeAreaInsets();
   const router = useRouter();
   const toast = useToast();
@@ -103,28 +101,12 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
       <Awning />
       <KeyboardAwareScrollView bottomOffset={90} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
         <View style={styles.heading}>
-          <Txt weight="black" size={28} accessibilityRole="header">{first ? `Set up ${household.name}` : 'Edit setup'}</Txt>
+          <Txt weight="black" size={28} accessibilityRole="header">{first ? 'Set up BabuEat' : 'Edit setup'}</Txt>
           <Txt color={colors.mute}>
-            {first ? 'Answer once. Every plan uses these, and you can change them later.' : 'Changes apply to everyone in the household.'}
+            {first ? 'Answer once. Every plan uses these, and you can change them later.' : 'Changes apply to your next plan.'}
           </Txt>
         </View>
-        {first && households.length > 1 && (
-          <Select
-            label="Household"
-            options={households.map((h) => ({ value: h.id, label: h.name }))}
-            value={household.id}
-            onChange={openHousehold}
-          />
-        )}
-        <View style={styles.card}>
-          <Stepper label="People eating" value={form.people} min={PEOPLE.min} max={PEOPLE.max} onChange={(people) => change({ people })} />
-          <Select
-            label="Region, for prices"
-            options={REGIONS}
-            value={form.region}
-            onChange={(value) => change({ region: REGIONS.find((r) => r.value === value)?.value ?? form.region })}
-          />
-        </View>
+        <RegionCard />
         <View style={styles.card}>
           <Select
             label="What can you cook with?"
@@ -146,7 +128,7 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
         </View>
         <View style={styles.card}>
           <Select
-            label="Allergies of anyone eating"
+            label="Your allergies"
             placeholder="Add an allergy"
             options={ALLERGIES}
             value={form.allergies}

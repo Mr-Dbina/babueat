@@ -33,7 +33,7 @@ const MAX_STEP_LENGTH = 500;
 
 function recipeRequest({ dish, servings, foods, ingredients, appliances, allergies }: RecipeMeal, feedback: string) {
   const text = [
-    `Write the cooking steps for this home-style Filipino dish: ${JSON.stringify(dish)}, for ${servings} people.`,
+    `Write the cooking steps for this home-style Filipino dish: ${JSON.stringify(dish)}, for ${servings} ${servings === 1 ? 'person' : 'people'}.`,
     `Ingredients: ${ingredients.map(({ ingredient_id, qty }) => {
       const food = foods.find((f) => f.id === ingredient_id);
       return `${food?.name ?? ingredient_id} ${qty} ${food?.unit ?? ''}`;

@@ -1,27 +1,27 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { User } from '@supabase/supabase-js';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Database } from '@/types/database';
-import { pickActive, screenFor } from '@/utils/household';
+import { screenFor } from '@/utils/household';
+import { findRegion } from '@/utils/location';
 import { problemText } from '@/utils/messages';
 import { setupDone } from '@/utils/setup';
 import { supabase } from '@/utils/supabase';
 
+/** The private record of one account: its setup, and the owner of its plan and prices. */
 export type Household = Database['public']['Tables']['households']['Row'];
-export const HOUSEHOLD_COLUMNS = 'id, name, invite_code, region, people, appliances, diet, allergies, dislikes';
-type Loaded = { userId: string; households: Household[]; active: Household | null };
+export const HOUSEHOLD_COLUMNS = 'id, region, people, appliances, diet, allergies, dislikes';
+type Loaded = { userId: string; active: Household };
 
 type Account = {
   screen: ReturnType<typeof screenFor>;
   user: User | null;
-  households: Household[];
   active: Household | null;
   /** Why `screen` is `retry`. */
   problem: string | null;
   retry: () => void;
-  /** Makes this the household in use, and loads it first when it is new. */
-  openHousehold: (id: string) => Promise<void>;
-  /** Shows a household as the server now has it. */
+  /** Finds the phone's region and saves it for prices. Throws the text to show. `ask` may show Android's question. */
+  locate: (ask: boolean, wait?: number) => Promise<void>;
+  /** Shows the record as the server now has it. */
   householdChanged: (household: Household) => void;
   passwordSaved: () => void;
 };
@@ -34,10 +34,9 @@ export function useAccount() {
   return account;
 }
 
-const savedKey = (userId: string) => `babueat.household.${userId}`;
 const RESTORE_WAIT = 8000;
 
-/** Who is signed in, and which household they are using. */
+/** Who is signed in, and their record. */
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>();
   const [recovering, setRecovering] = useState(false);
@@ -82,14 +81,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
 
   const load = useCallback(async (id: string) => {
     setProblem(null);
-    const [{ data, error }, savedId] = await Promise.all([
-      supabase.from('households').select(HOUSEHOLD_COLUMNS).order('name'),
-      AsyncStorage.getItem(savedKey(id)).catch(() => null),
-    ]);
+    // Makes the record the first time.
+    const { data, error } = await supabase.rpc('open_my_household');
     // The user logged out or changed while this was loading.
     if (current.current !== id) return;
     if (error) setProblem(problemText(error));
-    else setLoaded({ userId: id, households: data, active: pickActive(data, savedId) });
+    else setLoaded({ userId: id, active: data });
   }, []);
 
   useEffect(() => {
@@ -98,22 +95,19 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   }, [userId, load]);
 
   const householdChanged = useCallback((next: Household) => {
-    setLoaded((now) => now && {
-      ...now,
-      households: now.households.map((h) => (h.id === next.id ? next : h)),
-      active: now.active?.id === next.id ? next : now.active,
-    });
+    setLoaded((now) => (now?.active.id === next.id ? { ...now, active: next } : now));
   }, []);
 
   const mine = loaded && loaded.userId === userId ? loaded : null;
 
-  async function openHousehold(id: string) {
-    if (!userId) return;
-    // Losing this only means that the first household opens next time.
-    await AsyncStorage.setItem(savedKey(userId), id).catch(() => {});
-    const known = mine?.households.find((h) => h.id === id);
-    if (mine && known) setLoaded({ ...mine, active: known });
-    else await load(userId);
+  async function locate(ask: boolean, wait = 15_000) {
+    if (!mine) return;
+    const { region, problem } = await findRegion(ask, wait);
+    if (problem !== undefined) throw new Error(problem);
+    if (region === mine.active.region) return;
+    const { data, error } = await supabase.from('households').update({ region }).eq('id', mine.active.id).select(HOUSEHOLD_COLUMNS).single();
+    if (error) throw new Error(problemText(error));
+    householdChanged(data);
   }
 
   return (
@@ -123,15 +117,14 @@ export function AccountProvider({ children }: { children: ReactNode }) {
           signedIn: user === undefined ? undefined : !!user,
           failed: !!problem,
           recovering,
-          households: mine?.households.length,
-          setUp: !!mine?.active && setupDone(mine.active),
+          loaded: !!mine,
+          setUp: !!mine && setupDone(mine.active),
         }),
         user: user ?? null,
-        households: mine?.households ?? [],
         active: mine?.active ?? null,
         problem,
         retry: () => (userId ? load(userId) : restore()),
-        openHousehold,
+        locate,
         householdChanged,
         passwordSaved: () => setRecovering(false),
       }}

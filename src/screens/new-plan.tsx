@@ -12,6 +12,7 @@ import { DayPills } from '@/components/day-pills';
 import { Pantry, type PantryItem } from '@/components/pantry';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
+import { useAccount } from '@/hooks/use-account';
 import { useLoad } from '@/hooks/use-load';
 import { useSubmit } from '@/hooks/use-submit';
 import { LoadingScreen, ProblemScreen } from '@/screens/status';
@@ -24,7 +25,7 @@ import { supabase } from '@/utils/supabase';
 
 const savedKey = (householdId: string) => `babueat.plan.${householdId}`;
 
-/** SCR-4: the answers for one plan (US-4). Food at home is shared; the rest is remembered on this phone. */
+/** SCR-4: the answers for one plan (US-4). Food at home is saved in the account; the rest is remembered on this phone. */
 export function NewPlanScreen({ householdId }: { householdId: string }) {
   const router = useRouter();
   const load = useCallback(async () => {
@@ -54,6 +55,7 @@ function Form({ householdId, foods, pantry, saved }: { householdId: string; food
   const router = useRouter();
   const navigation = useNavigation();
   const toast = useToast();
+  const { locate } = useAccount();
   const { busy, error, submit } = useSubmit();
   const [draft, setDraft] = useState(saved);
   const [tried, setTried] = useState(false);
@@ -70,6 +72,8 @@ function Form({ householdId, foods, pantry, saved }: { householdId: string; food
     submit('make', async () => {
       // Losing this only means typing the answers again next time.
       await AsyncStorage.setItem(savedKey(householdId), JSON.stringify(draft)).catch(() => {});
+      // Only when the user allowed it before. Without a location, the last region stays.
+      await locate(false, 4000).catch(() => {});
       await requestPlan(supabase.functions, { household_id: householdId, ...draft });
       made.current = true;
       // The user may have left with Android Back while waiting.

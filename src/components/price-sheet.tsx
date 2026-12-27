@@ -8,6 +8,7 @@ import { useSubmit } from '@/hooks/use-submit';
 import { colors } from '@/theme';
 import { formatDate, priceLine } from '@/utils/groceries';
 import type { Food } from '@/utils/ingredients';
+import { problemText } from '@/utils/messages';
 import { parsePeso } from '@/utils/money';
 import { requestPrice } from '@/utils/plan';
 import { parseQty } from '@/utils/plan-draft';
@@ -18,7 +19,7 @@ export type PriceDetails = {
   food: Food;
   /** Null for a food without any price yet. */
   price: ChosenPrice | null;
-  /** The official report behind `price`. A price the household paid has none. */
+  /** The official report behind `price`. A price the user paid has none. */
   source: { name: string; url: string } | null;
 };
 type Props = {
@@ -28,12 +29,13 @@ type Props = {
   visible: boolean;
   onClose: () => void;
   onSaved: (food: Food) => void;
+  onDeleted: (food: Food) => void;
 };
 
 const UNIT = { g: 'grams', ml: 'ml', pc: 'pieces' };
 
 /** Where a price came from, and a place to type the price paid (US-9). */
-export function PriceSheet({ householdId, details, visible, onClose, onSaved }: Props) {
+export function PriceSheet({ householdId, details, visible, onClose, onSaved, onDeleted }: Props) {
   const { busy, error, submit } = useSubmit();
   return (
     <Sheet visible={visible} onClose={() => !busy && onClose()} title={details?.food.name ?? 'Price'}>
@@ -46,25 +48,35 @@ export function PriceSheet({ householdId, details, visible, onClose, onSaved }: 
             await requestPrice(supabase.functions, { household_id: householdId, ingredient_id: details.food.id, price_centavos, price_qty });
             onSaved(details.food);
           })}
+          onDelete={() => submit('delete', async () => {
+            const { data, error } = await supabase.from('ingredients').delete().eq('id', details.food.id).select('id');
+            if (error) throw new Error(problemText(error));
+            // The database keeps a food that is in a plan.
+            if (!data.length) throw new Error('A plan uses this food, so it cannot be deleted. Add it to Food you dislike in your setup instead.');
+            onDeleted(details.food);
+          })}
         />
       )}
     </Sheet>
   );
 }
 
-type FormProps = PriceDetails & { busy: boolean; error: string | null; onSave: (price_centavos: number, price_qty: number) => void };
+type FormProps = PriceDetails & { busy: boolean; error: string | null; onSave: (price_centavos: number, price_qty: number) => void; onDelete: () => void };
 
 /** Mounted each time the sheet opens, so it always starts empty. */
-function Form({ food, price, source, busy, error, onSave }: FormProps) {
+function Form({ food, price, source, busy, error, onSave, onDelete }: FormProps) {
   const [paid, setPaid] = useState('');
-  const [amount, setAmount] = useState(price ? String(price.price_qty) : '');
+  const [amount, setAmount] = useState(String(price?.price_qty ?? food.price_qty ?? ''));
   const [tried, setTried] = useState(false);
+  /** The first tap on Delete only asks. */
+  const [sure, setSure] = useState(false);
   const [linkFailed, setLinkFailed] = useState(false);
   const price_centavos = parsePeso(paid);
   const price_qty = parseQty(amount);
   const problem = !price_centavos ? 'Type the price you paid, such as 52.50.' : !price_qty ? 'Type the amount as a whole number.' : error;
 
   function save() {
+    setSure(false);
     setTried(true);
     if (price_centavos && price_qty) onSave(price_centavos, price_qty);
   }
@@ -94,8 +106,20 @@ function Form({ food, price, source, busy, error, onSave }: FormProps) {
           <Field label="Amount" accessibilityLabel={`Amount bought in ${UNIT[food.unit]}`} value={amount} onChangeText={setAmount} keyboardType="number-pad" selectTextOnFocus editable={!busy} />
         </View>
       </View>
-      {tried && !busy && !!problem && <Txt size={14} weight="bold" color={colors.danger} accessibilityLiveRegion="polite">{problem}</Txt>}
+      {(tried ? !!problem : !!error) && !busy && <Txt size={14} weight="bold" color={colors.danger} accessibilityLiveRegion="polite">{tried ? problem : error}</Txt>}
       <Button label="Save my price" busyLabel="Saving…" busy={busy} onPress={save} />
+      {food.household_id !== null && (
+        <Button
+          variant="link"
+          label={sure ? 'Tap again to delete this food and its price' : 'Delete this food'}
+          disabled={busy}
+          onPress={() => {
+            setTried(false);
+            if (sure) onDelete();
+            setSure(!sure);
+          }}
+        />
+      )}
     </>
   );
 }

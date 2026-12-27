@@ -23,11 +23,18 @@ export type Database = {
         price_qty: number | null;
         buy_step: number | null;
         allergens: string[];
-      }, 'price_qty' | 'buy_step' | 'allergens'>;
+        /** Null for a food on the shared list. */
+        household_id: string | null;
+        /** For 100 g, 100 ml or 1 piece. */
+        kcal: number | null;
+        protein_g: number | null;
+        carbs_g: number | null;
+        fat_g: number | null;
+      }, 'price_qty' | 'buy_step' | 'allergens' | 'household_id' | 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>;
       price_sources: Table<{
         id: string;
         name: string;
-        area: Region | 'PH';
+        area: Region;
         report_date: string;
         price_kind: 'prevailing' | 'suggested';
         url: string;
@@ -39,15 +46,13 @@ export type Database = {
       }>;
       households: Table<{
         id: string;
-        name: string;
-        invite_code: string;
         region: Region;
         people: number;
         appliances: string[];
         diet: string | null;
         allergies: string[];
         dislikes: string[];
-      }, 'id' | 'invite_code' | 'people' | 'appliances' | 'diet' | 'allergies' | 'dislikes'>;
+      }, 'id' | 'people' | 'appliances' | 'diet' | 'allergies' | 'dislikes'>;
       household_members: Table<{
         household_id: string;
         user_id: string;
@@ -100,8 +105,7 @@ export type Database = {
     };
     Views: Record<never, never>;
     Functions: {
-      create_household: { Args: { household_name: string; household_region: Region }; Returns: string };
-      join_household_by_invite_code: { Args: { code: string }; Returns: string | null };
+      open_my_household: { Args: Record<never, never>; Returns: Database['public']['Tables']['households']['Row'] };
     };
   };
 };

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Ingredient, Region } from './budget.ts';
-import { askGroq, choosePlan, generatePlan, PlanError, readRequest, type Ask, type Job, type PlanMeal, type Store } from './plan.ts';
+import { askGroq, choosePlan, foodsToOffer, generatePlan, PlanError, readRequest, type Ask, type Job, type PlanMeal, type Store } from './plan.ts';
 
 // Made-up numbers chosen for easy arithmetic. They are test inputs, not app prices.
 const ingredient = (id: string, price_qty: number, buy_step: number, allergens: string[] = []): Ingredient => ({ id, name: id, price_qty, buy_step, allergens });
@@ -269,4 +269,53 @@ test('the largest question stays small enough for the token limit of the free pl
   await assert.rejects(choosePlan(job({ slots, days: 7, ingredients: many, official: prices }), async (request) => { sent = request; throw new PlanError('groq_busy'); }));
   // Groq counts the schema too, and counts what `$ref` points to once for each meal. A list of food IDs there costs thousands.
   assert.doesNotMatch(JSON.stringify(sent!.response_format), /ingredient-number/);
+});
+
+test('Groq gets at most 80 foods: what is at home, staples and own prices first', () => {
+  const food = (id: string, label = 'Metro Manila price') =>
+    ({ ...ingredient(id, 1000, 100), price: { price_centavos: 100, price_qty: 1000, buy_step: 100, label, date: '2026-12-24' } });
+  const others = Array.from({ length: 200 }, (_, i) => food(`food-${i}`));
+  const all = [...others, food('mine', 'Your price, Bicol'), food('garlic'), food('at-home')];
+  const ids = (random: () => number) => foodsToOffer(all, [{ ingredient_id: 'at-home', qty: 1 }], random).map((f) => f.id);
+  assert.equal(ids(Math.random).length, 80);
+  assert.deepEqual(ids(Math.random).slice(0, 3), ['at-home', 'garlic', 'mine']);
+  let n = 0;
+  assert.notDeepEqual(ids(() => 0).toSorted(), ids(() => 1 - ++n / 1000).toSorted());
+  assert.equal(foodsToOffer(others.slice(0, 80), []).length, 80);
+});
+
+test('a name such as "Garlic-Free Rice" is cleaned, and a name with the allergen is still refused', async () => {
+  const name = async (dish: string) => {
+    const { ask, asked } = groq(reply({ ...RICE, dish }), reply(RICE));
+    const plan = await choosePlan(job({}, ['egg', 'garlic']), ask);
+    return [plan.meals[0].dish, asked.length];
+  };
+  // Groq writes the hyphen as U+2011.
+  assert.deepEqual(await name('Tuyo-Style Tilapia with Garlic\u2011Free Rice'), ['Tuyo-Style Tilapia with Rice', 1]);
+  assert.deepEqual(await name('Chicken\u2011Neck Fried Rice (Egg\u2011Free)'), ['Chicken\u2011Neck Fried Rice', 1]);
+  assert.deepEqual(await name('Chicken Tinola (No Garlic)'), ['Chicken Tinola', 1]);
+  assert.deepEqual(await name('Garlic Rice'), ['Plain rice', 2]);
+  assert.deepEqual(await name('Egg\u2011Free Garlic Rice'), ['Plain rice', 2]);
+  assert.deepEqual(await name('Garlic\u2011Free'), ['Plain rice', 2]);
+});
+
+test('cleaning a dish name never hides an allergen', async () => {
+  const tries = async (first: PlanMeal) => {
+    const { ask, asked } = groq(reply(first), reply(RICE));
+    const garlic = { ...ingredient('garlic', 1000, 100, ['garlic']), unit: 'g' };
+    const plan = await choosePlan(job({ ingredients: [...ingredients, garlic] }, ['egg', 'garlic']), ask);
+    return [plan.meals[0].dish, asked.length];
+  };
+  const refused = [
+    'Garlic Rice', 'Garlic Fried Rice', 'Egg-Free Garlic Rice', 'Rice (No Egg, With Garlic Sauce)', 'Rice (without egg but extra garlic)',
+    'Garlic Free-Range Chicken', 'Garlic Free\u2011Range Chicken', 'Garlic Free\u2010Range Chicken', 'Garlic Free Range Chicken', 'Garlic Free From Farm Chicken',
+  ];
+  for (const dish of refused) assert.deepEqual(await tries({ ...RICE, dish }), ['Plain rice', 2], dish);
+  const cleaned = [
+    ['Garlic-Free Rice', 'Rice'], ['Garlic\u2010Free Rice', 'Rice'], ['Garlic\u2011Free Rice', 'Rice'], ['Chicken (No Egg)', 'Chicken'],
+  ];
+  for (const [dish, left] of cleaned) assert.deepEqual(await tries({ ...RICE, dish }), [left, 1], dish);
+  // The ingredients are still checked when the name is clean.
+  assert.deepEqual(await tries(meal('Garlic\u2011Free Rice', { rice: 200, garlic: 5 })), ['Plain rice', 2]);
+  assert.deepEqual(await tries(meal('Chicken (No Egg)', { chicken: 100, egg: 1 })), ['Plain rice', 2]);
 });

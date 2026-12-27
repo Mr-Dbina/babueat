@@ -1,6 +1,14 @@
 // Decides which ingredients are safe and priced, and what a plan really costs.
 // Rules COST-1 to COST-5 in docs/BLUEPRINT.md. Money is whole centavos.
-export type Region = 'NCR' | 'BICOL';
+/** The regions of the Philippines. The same list as private.known_region in the database. */
+export const REGION_NAMES = {
+  NCR: 'Metro Manila', CAR: 'Cordillera', ILOCOS: 'Ilocos', CAGAYAN_VALLEY: 'Cagayan Valley', CENTRAL_LUZON: 'Central Luzon',
+  CALABARZON: 'Calabarzon', MIMAROPA: 'Mimaropa', BICOL: 'Bicol', WESTERN_VISAYAS: 'Western Visayas', NEGROS_ISLAND: 'Negros Island',
+  CENTRAL_VISAYAS: 'Central Visayas', EASTERN_VISAYAS: 'Eastern Visayas', ZAMBOANGA: 'Zamboanga Peninsula',
+  NORTHERN_MINDANAO: 'Northern Mindanao', DAVAO: 'Davao', SOCCSKSARGEN: 'Soccsksargen', CARAGA: 'Caraga', BANGSAMORO: 'Bangsamoro',
+};
+/** 'PH' is a nationwide price, or a phone whose location is not known. */
+export type Region = keyof typeof REGION_NAMES | 'PH';
 export type Ingredient = {
   id: string;
   name: string;
@@ -10,7 +18,7 @@ export type Ingredient = {
 };
 export type OfficialPrice = {
   ingredient_id: string;
-  area: Region | 'PH';
+  area: Region;
   price_centavos: number;
   report_date: string;
 };
@@ -66,7 +74,9 @@ export const ALLERGEN_WORDS: Record<string, string> = {
 export const ALLERGENS = Object.keys(ALLERGEN_WORDS);
 
 // Food whose name has an allergen's word but not the allergen.
-const HARMLESS: Record<string, RegExp> = { milk: /coconut milk|peanut butter|cream dory/g, potato: /sweet potato/g };
+const HARMLESS: Record<string, RegExp> = {
+  milk: /coconut (milk|cream)|peanut butter|cream dory/g, wheat: /rice flour/g, potato: /sweet potato/g,
+};
 
 /** In front of an allergy that someone typed. */
 export const CUSTOM = 'other:';
@@ -77,42 +87,44 @@ export const isKnownAllergy = (a: string) =>
 /** For the question to Groq. */
 export const allergyName = (a: string) => a.replace(CUSTOM, '');
 
-const AREA_LABEL = { NCR: 'Metro Manila price', BICOL: 'Bicol price', PH: 'Suggested price' };
+const areaLabel = (area: Region) => (area === 'PH' ? 'Suggested price' : `${REGION_NAMES[area]} price`);
+export const OWN_PRICE = 'Your price';
 
 function assertKnownAllergies(allergies: string[]) {
   const unknown = allergies.filter((a) => !isKnownAllergy(a));
   if (unknown.length) throw new Error(`Unknown allergy: ${unknown.join(', ')}`);
 }
 
-/** Own price for the region, then the region's report, then nationwide, then Metro Manila. */
+/** Own price for the region, then the region's report, then nationwide, then Metro Manila, then an own price from another region. */
 export function choosePrice(
   ingredient: Ingredient, region: Region, official: OfficialPrice[], household: HouseholdPrice[],
 ): ChosenPrice | null {
   const { id, price_qty, buy_step } = ingredient;
-  const own = household
-    .filter((p) => p.ingredient_id === id && p.region === region)
-    .sort((a, b) => b.paid_on.localeCompare(a.paid_on))[0];
-  if (own) {
+  const paid = household.filter((p) => p.ingredient_id === id).sort((a, b) => b.paid_on.localeCompare(a.paid_on));
+  const fromOwn = (own: HouseholdPrice, label: string): ChosenPrice => {
     // Loose food and single pieces keep their step. A pack is bought in the size the user paid for.
     const loose = buy_step !== null && price_qty !== null && (buy_step === 1 || buy_step < price_qty);
     return {
       price_centavos: own.price_centavos,
       price_qty: own.price_qty,
       buy_step: loose ? buy_step : own.price_qty,
-      label: 'Your price',
+      label,
       date: own.paid_on,
     };
-  }
-  if (price_qty === null || buy_step === null) return null;
-  for (const area of [region, 'PH', 'NCR'] as const) {
+  };
+  const here = paid.find((p) => p.region === region);
+  if (here) return fromOwn(here, OWN_PRICE);
+  for (const area of price_qty === null || buy_step === null ? [] : [region, 'PH', 'NCR'] as const) {
     const found = official
       .filter((p) => p.ingredient_id === id && p.area === area)
       .sort((a, b) => b.report_date.localeCompare(a.report_date))[0];
     if (found) {
-      return { price_centavos: found.price_centavos, price_qty, buy_step, label: AREA_LABEL[area], date: found.report_date };
+      return { price_centavos: found.price_centavos, price_qty: price_qty!, buy_step: buy_step!, label: areaLabel(area), date: found.report_date };
     }
   }
-  return null;
+  // Without this, a food with only an own price would vanish after a trip.
+  const [away] = paid;
+  return away ? fromOwn(away, `${OWN_PRICE}, ${away.region === 'PH' ? 'no location' : REGION_NAMES[away.region]}`) : null;
 }
 
 /** The only ingredients Groq may use: priced, safe and not disliked. */

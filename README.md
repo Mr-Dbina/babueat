@@ -2,7 +2,7 @@
 
 An Android app that plans 1 to 7 days of meals within a peso budget, using official Philippine prices.
 
-The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). This repository holds the design, the price data, the budget and allergy code, and the app with accounts and shared households.
+The full design is in [docs/BLUEPRINT.md](docs/BLUEPRINT.md). This repository holds the design, the price data, the budget and allergy code, and the app. Each account is private to one person.
 
 ## Open the app on an Android phone
 
@@ -25,6 +25,8 @@ Expo Go shows its own icon on the home screen. The BabuEat icon appears only in 
 
 The original PDFs are in `data/prices/pdf`, so any price can be checked.
 
+The phone's location decides which region's prices come first. Only Metro Manila and nationwide reports are loaded now.
+
 ## Update the prices
 
 You need [uv](https://docs.astral.sh/uv/).
@@ -38,7 +40,8 @@ You need [uv](https://docs.astral.sh/uv/).
    ```
 
 4. Compare `data/prices/official_prices.csv` with the PDF. The `pdf_page` column says where to look.
-5. Run `node scripts/build_seed.ts` to update `supabase/seed.sql`, which loads the database.
+5. Run `node scripts/build_seed.ts` to update `supabase/seed.sql`.
+6. Load it into the live project: `supabase db query --remote -f supabase/seed.sql`.
 
 The script stops if an ingredient matches no row or several rows. Fix `data/ingredients.csv`, never the price.
 
@@ -52,7 +55,7 @@ npm run typecheck
 npm run lint
 ```
 
-`npm run test:rls` checks that one household cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It also checks that a tick reaches a second signed-in member over Realtime. It needs all three functions on the server, makes a few test accounts and deletes them at the end. It does not use Groq.
+`npm run test:rls` checks that one account cannot reach another's data. It uses the live Supabase project, so copy `.env.example` to `.env.local` and fill it in first. It needs all three functions on the server, makes a few test accounts and deletes them at the end. It does not use Groq.
 
 Two options use Groq:
 
@@ -81,12 +84,12 @@ supabase functions deploy generate-plan get-recipe save-price
 | `supabase/functions/_shared/budget.ts` | Price order, allergy checks and plan cost |
 | `supabase/functions/_shared/plan.ts` | The question to Groq, and every check on its answer |
 | `supabase/functions/_shared/recipe.ts` | The recipe question to Groq, and the allergy check on every opening |
-| `supabase/functions/_shared/price.ts` | Saves a price the household paid and adds up the plan again |
+| `supabase/functions/_shared/price.ts` | Saves a price the user paid and adds up the plan again |
 | `supabase/functions/_shared/server.ts` | Login, database and error handling for all three functions |
 | `supabase/functions/generate-plan/` | Makes a plan or swaps one meal. Reads and saves through the database |
-| `supabase/functions/get-recipe/` | Returns a meal's steps. Groq writes them once, at most 30 new recipes a day for each household |
+| `supabase/functions/get-recipe/` | Returns a meal's steps. Groq writes them once, at most 30 new recipes a day for each account |
 | `supabase/functions/save-price/` | Saves the price paid. Does not use Groq |
-| `supabase/migrations/` | Tables, security rules, invite codes, the daily limits, and saving a plan or a price |
+| `supabase/migrations/` | Tables, security rules, the daily limits, and saving a plan or a price |
 | `supabase/seed.sql` | Loads the prices. Made by `scripts/build_seed.ts` |
 | `src/app/` | Screens. `controls.tsx` shows every control and works only in development |
 | `src/screens/` | Screens used by the routes in `src/app/`. `index.tsx` chooses between most of them, by account state |
