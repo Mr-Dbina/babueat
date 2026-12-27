@@ -11,9 +11,9 @@ const meals: PlanMeal[] = [{ day: 1, meal: 'lunch', dish: 'Toyo rice', ingredien
 const loaded = {
   setup: { region: 'NCR' as Region, people: 2, appliances: ['stove'], diet: null, allergies: [] as string[], dislikes: [] as string[] },
   ingredients: [
-    { id: 'rice', unit: 'g', price_qty: 1000, buy_step: 100, allergens: [] },
-    { id: 'soy-sauce', unit: 'ml', price_qty: 350, buy_step: 350, allergens: ['soy', 'wheat'] },
-    { id: 'tofu', unit: 'g', price_qty: null, buy_step: null, allergens: ['soy'] },
+    { id: 'rice', name: 'Rice', unit: 'g', price_qty: 1000, buy_step: 100, allergens: [] },
+    { id: 'soy-sauce', name: 'Soy sauce', unit: 'ml', price_qty: 350, buy_step: 350, allergens: ['soy', 'wheat'] },
+    { id: 'tofu', name: 'Tofu', unit: 'g', price_qty: null, buy_step: null, allergens: ['soy'] },
   ],
   official: [
     { ingredient_id: 'rice', area: 'NCR' as const, price_centavos: 5000, report_date: '2026-12-24' },

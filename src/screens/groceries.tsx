@@ -11,7 +11,7 @@ import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
 import { useLoad } from '@/hooks/use-load';
 import { useRefresh } from '@/hooks/use-refresh';
-import { LoadingScreen, ProblemScreen } from '@/screens/status';
+import { LoadingScreen, NotUpdated, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
 import type { Database } from '@/types/database';
 import { formatDate, groupGroceries, priceLine, withPending } from '@/utils/groceries';
@@ -142,6 +142,7 @@ export function GroceriesScreen({ householdId, region }: { householdId: string; 
       <Awning />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
         <Txt weight="black" size={28} accessibilityRole="header">Grocery list</Txt>
+        {list.stale && <NotUpdated />}
         {plan ? (
           <View style={styles.card}>
             <Txt weight="black" size={36} maxFontSizeMultiplier={1.4} accessibilityLiveRegion="polite">{formatPeso(plan.total_centavos)}</Txt>

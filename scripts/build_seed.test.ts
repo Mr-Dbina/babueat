@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { ALLERGENS } from '../supabase/functions/_shared/budget.ts';
+import { ALLERGENS, allergensInText } from '../supabase/functions/_shared/budget.ts';
 import { buildSeed, readCatalog } from './build_seed.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
@@ -25,8 +25,16 @@ test('78 ingredients have one official price each and 10 have none', () => {
 });
 
 test('the database accepts exactly the allergens the budget code knows', () => {
-  const lists = [...migrations.matchAll(/<@ array\[(.*?)\]/g)].map((m) => m[1].replaceAll("'", '').split(', '));
-  assert.deepEqual(lists, [ALLERGENS, ALLERGENS]);
+  // The two lists of phase 1, then what replaced them: one for households and one for the food tags.
+  const lists = [...migrations.matchAll(/(?:<@|any \()\s*array\[(.*?)\]/gs)].map((m) => m[1].match(/[a-z-]+/g));
+  const first = ALLERGENS.slice(0, 8);
+  assert.deepEqual(lists, [first, first, ALLERGENS, ALLERGENS]);
+});
+
+test('a food whose name has the word of an allergen is tagged with it', () => {
+  for (const { id, name, allergens } of readCatalog().ingredients) {
+    for (const found of allergensInText(name, ALLERGENS)) assert.ok(allergens.includes(found), `${id}: ${found}`);
+  }
 });
 
 test('money columns are integers and every table has row-level security', () => {

@@ -76,6 +76,15 @@ test('an allergy added after the recipe was saved is caught on reopening', async
   const old = setUp({ ...RICE, steps: ['Serve with egg.'], allergies: ['egg'] }, [reply(...STEPS)]);
   assert.deepEqual((await old.run()).steps, STEPS);
 });
+test('new presets and typed allergies are caught on reopening', async () => {
+  const oil = { ...RICE, steps: STEPS, foods: [{ id: 'rice', name: 'Rice', unit: 'g', allergens: ['garlic'] }] };
+  for (const allergy of ['garlic', 'other:rice']) await assert.rejects(setUp({ ...oil, dish: 'Lugaw', allergies: [allergy] }, []).run(), code('setup_changed'), allergy);
+  for (const [allergy, step] of [['garlic', 'Fry the garlic.'], ['banana', 'Serve with saging.'], ['other:ginger', 'Add ginger.']]) {
+    const old = setUp({ ...RICE, dish: 'Lugaw', steps: [step], allergies: [allergy] }, [reply(step), reply(...STEPS)]);
+    assert.deepEqual((await old.run()).steps, STEPS, allergy);
+    assert.match(old.asked[1], new RegExp(`it mentions ${allergy.replace('other:', '')}\\.`));
+  }
+});
 test('an allergy added while Groq writes is caught before saving', async () => {
   const steps = setUp(RICE, [reply('Add egg.'), reply('Add egg.')], { during: (m) => ({ ...m, allergies: ['egg'] }) });
   await assert.rejects(steps.run(), code('bad_reply'));

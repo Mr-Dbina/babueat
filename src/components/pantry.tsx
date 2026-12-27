@@ -138,6 +138,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 8, borderTopWidth: 1, borderColor: colors.line },
   name: { flex: 1 },
   sheet: { gap: 16, paddingTop: 4 },
-  actions: { flexDirection: 'row', gap: 12 },
-  action: { flex: 1 },
+  // A large font puts the buttons under each other, before a word has to break.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
+  action: { flexGrow: 1 },
 });

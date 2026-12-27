@@ -27,7 +27,8 @@ const store: Store = {
   async save(request, plan, { budget_centavos, days, setup }, body) {
     return must(await db.rpc('save_plan', {
       request,
-      new_plan: { ...plan, budget_centavos, days, servings: setup.people },
+      // The allergies that this plan was checked for. The database refuses it when there is a new one.
+      new_plan: { ...plan, budget_centavos, days, servings: setup.people, allergies: setup.allergies },
       swap_meal: 'swap_meal_id' in body ? body.swap_meal_id : null,
     }));
   },

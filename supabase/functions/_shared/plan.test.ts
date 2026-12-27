@@ -4,7 +4,7 @@ import type { Ingredient, Region } from './budget.ts';
 import { askGroq, choosePlan, generatePlan, PlanError, readRequest, type Ask, type Job, type PlanMeal, type Store } from './plan.ts';
 
 // Made-up numbers chosen for easy arithmetic. They are test inputs, not app prices.
-const ingredient = (id: string, price_qty: number, buy_step: number, allergens: string[] = []): Ingredient => ({ id, price_qty, buy_step, allergens });
+const ingredient = (id: string, price_qty: number, buy_step: number, allergens: string[] = []): Ingredient => ({ id, name: id, price_qty, buy_step, allergens });
 const ingredients = [
   ingredient('rice', 1000, 100), ingredient('chicken', 1000, 100), ingredient('egg', 1, 1, ['egg']),
 ].map((i) => ({ ...i, unit: i.id === 'egg' ? 'pc' : 'g' }));
@@ -108,6 +108,26 @@ test('TEST-1: an allergen in both replies is refused', async () => {
 test('TEST-1: an allergen named only in the dish is refused', async () => {
   const named = { ...RICE, dish: 'Rice with itlog' };
   await assert.rejects(choosePlan(job({}, ['egg']), groq(reply(named), reply(named)).ask), code('bad_reply'));
+});
+test('new presets and typed allergies are enforced, and Groq reads them by name', async () => {
+  for (const [allergy, dish] of [['garlic', 'Sinangag'], ['tree-nuts', 'Cashew rice'], ['mollusks', 'Rice with squid'], ['other:ginger', 'Ginger rice']]) {
+    const named = { ...RICE, dish };
+    const { ask, asked } = groq(reply(named), reply(named));
+    await assert.rejects(choosePlan(job({}, [allergy]), ask), code('bad_reply'), allergy);
+    assert.match(asked[0], new RegExp(`Allergies: ${allergy.replace('other:', '')}\\. Never use`));
+    assert.doesNotMatch(asked[1], /other:/);
+  }
+  const { ask, asked } = groq(reply(CHICKEN), reply(RICE));
+  assert.deepEqual((await choosePlan(job({}, ['other:chicken']), ask)).meals, [RICE]);
+  assert.doesNotMatch(asked[0], /chicken \|/);
+  const withChicken = job({ kept: [meal('Tinola', { chicken: 100 }, 1, 'breakfast')] }, ['other:chicken']);
+  await assert.rejects(choosePlan(withChicken, groq().ask), code('setup_changed'));
+});
+test('Groq is told which oven a household has', async () => {
+  const { ask, asked } = groq(reply(RICE), reply(RICE));
+  for (const appliances of [['oven', 'fridge'], ['baking-oven', 'air-fryer']]) await choosePlan(job({ setup: { ...job().setup, appliances } }), ask);
+  assert.match(asked[0], /Cooking equipment: oven toaster, fridge\./);
+  assert.match(asked[1], /Cooking equipment: oven, air fryer\./);
 });
 test('one bad reply is asked again with the reason', async () => {
   const { ask, asked } = groq(reply(EGG), reply(RICE));

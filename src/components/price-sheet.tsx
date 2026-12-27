@@ -87,11 +87,11 @@ function Form({ food, price, source, busy, error, onSave }: FormProps) {
       <View style={styles.row}>
         <View style={styles.box}>
           <Txt size={14} weight="bold">Price paid (₱)</Txt>
-          <Field label="Pesos" value={paid} onChangeText={setPaid} keyboardType="decimal-pad" editable={!busy} />
+          <Field label="Pesos" accessibilityLabel="Price paid in pesos" value={paid} onChangeText={setPaid} keyboardType="decimal-pad" editable={!busy} />
         </View>
         <View style={styles.box}>
           <Txt size={14} weight="bold">Amount bought ({UNIT[food.unit]})</Txt>
-          <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="number-pad" selectTextOnFocus editable={!busy} />
+          <Field label="Amount" accessibilityLabel={`Amount bought in ${UNIT[food.unit]}`} value={amount} onChangeText={setAmount} keyboardType="number-pad" selectTextOnFocus editable={!busy} />
         </View>
       </View>
       {tried && !busy && !!problem && <Txt size={14} weight="bold" color={colors.danger} accessibilityLiveRegion="polite">{problem}</Txt>}

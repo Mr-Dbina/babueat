@@ -10,7 +10,7 @@ import { Txt } from '@/components/txt';
 import { useLoad } from '@/hooks/use-load';
 import { useRefresh } from '@/hooks/use-refresh';
 import { useSubmit } from '@/hooks/use-submit';
-import { LoadingScreen, ProblemScreen } from '@/screens/status';
+import { LoadingScreen, NotUpdated, ProblemScreen } from '@/screens/status';
 import { colors, radius } from '@/theme';
 import { loadFoods, type Food } from '@/utils/ingredients';
 import { problemText } from '@/utils/messages';
@@ -38,7 +38,7 @@ export function PlanScreen({ householdId }: { householdId: string }) {
     const [foods, plan] = await Promise.all([loadFoods(), loadPlan(householdId)]);
     return { foods, plan };
   }, [householdId]);
-  const { data, problem, retry, reload, setData } = useLoad(load);
+  const { data, problem, stale, retry, reload, setData } = useLoad(load);
   // A price saved on the grocery screen changes the total here.
   useRefresh(reload);
   const back = <Button variant="link" label="Back" onPress={() => router.dismissTo('/')} />;
@@ -50,6 +50,7 @@ export function PlanScreen({ householdId }: { householdId: string }) {
       <Awning />
       <ScrollView contentContainerStyle={[styles.content, { paddingBottom: bottom + 24 }]}>
         <Txt weight="black" size={28} accessibilityRole="header">Your plan</Txt>
+        {stale && <NotUpdated />}
         {data.plan ? <Result householdId={householdId} foods={data.foods} plan={data.plan} onPlan={(plan) => setData((now) => ({ ...now, plan }))} /> : (
           <View style={styles.card}>
             <Txt color={colors.mute}>Your household has no plan yet.</Txt>
@@ -157,7 +158,8 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 24 },
   card: { gap: 12, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
   meal: { gap: 6 },
-  actions: { flexDirection: 'row', gap: 12, paddingTop: 6 },
-  action: { flex: 1 },
+  // A large font puts the buttons under each other, before a word has to break.
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, paddingTop: 6 },
+  action: { flexGrow: 1 },
   line: { paddingTop: 16, borderTopWidth: 1, borderColor: colors.line },
 });

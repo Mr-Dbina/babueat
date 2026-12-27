@@ -115,7 +115,7 @@ Groq never supplies a price or a total.
 
 | ID | Risk | Control |
 |---|---|---|
-| SEC-1 | Reading another household's data | Row-level security by household membership |
+| SEC-1 | Reading another household's data | Row-level security by household membership. Realtime sends only inserts and updates, because it does not apply row-level security to deletes |
 | SEC-2 | Groq key leak | Supabase secret only |
 | SEC-3 | Guessing invite codes | Long random code; joining goes through a database function |
 | SEC-4 | Using up the Groq quota | 10 requests per household per Manila day, new plans and swaps together, and one at a time. 30 new recipes per household per Manila day |
@@ -129,7 +129,7 @@ Groq never supplies a price or a total.
 Login -> Create or join household -> Setup -> Home
 Home -> New plan -> Result -> Recipe
                          \-> Grocery list -> Price details
-Home -> Settings
+Home -> Setup, invite code, log out
 ```
 
 | ID | Screen | Stories |
@@ -141,7 +141,7 @@ Home -> Settings
 | SCR-5 | Plan result | US-4, US-5, US-6 |
 | SCR-6 | Grocery list | US-7, US-9 |
 | SCR-7 | Recipe | US-8 |
-| SCR-8 | Settings | US-2, US-3 |
+| SCR-8 | Settings. This is Home: Edit setup, invite code, Add another household and Log out. There is no separate screen | US-2, US-3 |
 
 Every screen has loading, empty, error and offline states. Buttons are disabled while a request runs.
 
@@ -229,8 +229,8 @@ One phase at a time. Each phase ends with its check passing, a git commit and a 
 | 6 | Setup and new plan screens | Saved setup, budget, days, meals, food at home | US-3, US-4, SCR-3, SCR-4 | Answers are saved and can be edited: checked on a Redmi Note 11 in Expo Go, including sheets that stay above the keyboard and the navigation bar, scroll to the last item, and close by handle, down arrow, dimmed area and Android Back | | Done |
 | 7 | AI meal plans | `generate-plan`, result screen, swap | API-1, US-4 to US-6, SEC-2, SEC-4, SEC-5 | Real plans for 1, 3 and 7 days; TEST-5 and TEST-6 pass: `generate-plan` version 5 is live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 129 of 129, and 6 of 6 checks pass on a Redmi Note 11 in Expo Go | Groq API key | Done |
 | 8 | Groceries, recipes, own prices | Shared list, `get-recipe`, price details | API-2, US-7 to US-9 | A tick reaches a second member; an own price changes the total: `generate-plan` version 6, `get-recipe` version 1 and `save-price` version 1 are live on `hfgrwayzvkekjvaoqoxr`, TEST-2 passes 159 of 159, and 7 of 7 checks pass on a Redmi Note 11 in Expo Go. The check with two real phones is in phase 10 | | Done |
-| 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open | | Next |
-| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data; a tick on one phone appears on the other | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | |
+| 9 | Full check | Security review, error and offline states, accessibility | NFR-1 to NFR-6, all TEST-x | All tests pass; no Critical or High item is open: `generate-plan` version 7, `get-recipe` version 2 and `save-price` version 2 are live on `hfgrwayzvkekjvaoqoxr`, `npm test` passes 143 of 143, TEST-2 passes 219 of 219, and the user confirmed all 13 phone checks on a Redmi Note 11 in Expo Go | | Done |
+| 10 | Deployment | Live server settings, signed APK, backup and update guide | US-1 to US-9 | Installed on both phones; the full flow works on mobile data; a tick on one phone appears on the other | Free Expo account, both phones; before this phase: Google Cloud OAuth and `babueat://auth-callback` in the Supabase redirect URLs | Next |
 
 Two defaults were approved in phase 6:
 
@@ -298,6 +298,54 @@ Known limits after phase 8:
 - Saving a price adds up the plan again with the food at home as it is now. The total can therefore also change because of food at home that was edited after the plan was made.
 - Supabase CLI 3.7.0 needs `--remote` to push migrations to the hosted project: `supabase db push --remote`.
 - The limits listed after phase 7 still apply, including the faint navigation bar icons. Phase 9 looks into those.
+
+Phase 9 checked security, error and offline states, and accessibility. It also changed how equipment and allergies are chosen in Setup (SCR-3). Two migrations are applied to the hosted project:
+
+- `20261229100000_realtime_without_deletes.sql` closes a leak in SEC-1: a deleted row could reach a member of another household over Realtime.
+- `20261229110000_more_allergies.sql` adds `private.known_allergies`, which accepts 25 preset allergies and typed ones saved as `other:<name>`. `save_plan` now refuses a plan with `setup_changed` when an allergy was added after the server checked it.
+
+Decisions approved in phase 9:
+
+1. Home is SCR-8 (Settings). No separate Settings screen is built.
+2. Database and login requests stop after 15 seconds. Edge Functions keep 30 seconds (NFR-1).
+3. When a refresh fails, SCR-5 and SCR-6 keep the data on the screen and show "Not updated".
+4. "What can you cook with?" and "Allergies of anyone eating" use the same dropdown and searchable sheet as "Food you dislike (optional)".
+5. Equipment has 14 options. The saved value `oven` still means Oven toaster, and Oven has the new value `baking-oven`. Refrigerator is no longer offered, but a household that saved it still sees it and can remove it.
+6. Allergies have 26 choices: the first 8, 17 new presets, and "Other (custom allergy)". A typed allergy blocks food with that word in its name, and the sheet tells the user to pick a preset when there is one.
+7. `npm audit` reports 3 moderate `minimatch` advisories that come through Expo. They stay, because the forced fix installs Expo 52.
+
+Accessibility (NFR-5): day pills are 44 px wide on a 360 px screen, buttons go under each other with a large font, TalkBack labels are clearer for price, amount, diet, chips and rows, and 25 colour pairs pass the contrast test in `src/theme.test.ts`.
+
+The allergen tags of 26 foods were updated on the hosted project with a separate script. All 78 official prices are unchanged.
+
+Results in phase 9:
+
+| Check | Result |
+|---|---|
+| `npm test` | 143 of 143 |
+| `npm run typecheck`, `npm run lint` | Pass |
+| `deno check` | 3 of 3 functions |
+| TEST-2, `npm run test:rls` | 219 of 219, including the Realtime delete leak, plan and grocery refresh, allergy rules and `setup_changed` |
+| TEST-4, price import | 78 prices, data files unchanged |
+| `npm run test:rls -- --live` | 7 of 7, in an earlier run of this phase |
+| Live plan for 1 day without egg, garlic and a typed ginger | 4 of 4, 7.5 s |
+| `npx expo export -p android` | Pass |
+| Secret scan | 127 files, 0 found |
+| Phone checks on the Redmi Note 11 | A1 to A4, B1 to B5 and C1 to C4 pass, confirmed by the user |
+
+No test accounts remain on the hosted project.
+
+Known limits after phase 9:
+
+- In light mode, the Android navigation bar icons are white on white while a sheet is open. Phase 10 decides whether to add `expo-navigation-bar`.
+- `supabase db push --remote --include-seed` does not load an edited `supabase/seed.sql` again. It only updates the saved hash, so changed rows need a separate script.
+- The allergen tags on packaged food in `data/ingredients.csv` are broad estimates, not read from labels (A10).
+- A typed allergy only matches words in names. It accepts Latin letters, including `ñ`, and does not know other names for the same food.
+- Leaked-password protection is a setting in Supabase Auth, not in this repository, and still needs a decision.
+- The daily AI limits are per household, not per user (SEC-4).
+- Groq's limit of 8,000 tokens a minute still applies, failed recipes still count toward the 30 for the day, and saving a price still uses the food at home as it is now.
+- The grocery list is not saved on the phone, so it cannot be opened without a connection.
+- The check with two real phones is still open. It is part of phase 10.
 
 Phase 10 installs the APK directly. The Play Store is not part of v1.
 

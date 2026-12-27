@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { KeyboardAwareScrollView } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Awning } from '@/components/awning';
@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { Chips } from '@/components/chips';
 import { Field } from '@/components/field';
 import { Select } from '@/components/select';
+import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
 import { useToast } from '@/components/toast';
 import { Txt } from '@/components/txt';
@@ -20,7 +21,9 @@ import { logOut } from '@/utils/auth';
 import { REGIONS } from '@/utils/household';
 import { loadFoods, type Food } from '@/utils/ingredients';
 import { problemText } from '@/utils/messages';
-import { ALLERGIES, APPLIANCES, PEOPLE, pickAllergies, setupForm, setupProblems, setupRow, type SetupForm } from '@/utils/setup';
+import {
+  ALLERGIES, allergyLabel, applianceLabel, APPLIANCES, OTHER, PEOPLE, pickAllergies, readCustomAllergy, setupForm, setupProblems, setupRow, toggle, type SetupForm,
+} from '@/utils/setup';
 import { supabase } from '@/utils/supabase';
 
 type Props = { householdId: string; /** Nobody has finished this household's setup yet. */ first?: boolean };
@@ -63,9 +66,25 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
   const [form, setForm] = useState(() => setupForm(household));
   const [tried, setTried] = useState(false);
   const change = (part: Partial<SetupForm>) => setForm((now) => ({ ...now, ...part }));
+  /** Text for another allergy. Null while its sheet is closed. */
+  const [typed, setTyped] = useState<string | null>(null);
+  const [typedProblem, setTypedProblem] = useState<string | null>(null);
   const found = setupProblems(form);
   const problems = tried ? found : {};
   const incomplete = Object.keys(problems).length > 0;
+
+  function closeTyped() {
+    setTyped(null);
+    setTypedProblem(null);
+  }
+
+  function addTyped() {
+    const { value, problem } = readCustomAllergy(typed ?? '', form.allergies);
+    if (problem !== undefined) return setTypedProblem(problem);
+    change({ allergies: pickAllergies(form.allergies, [...form.allergies, value]) });
+    closeTyped();
+    toast(`${allergyLabel(value)} added.`);
+  }
 
   function save() {
     setTried(true);
@@ -107,22 +126,64 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
           />
         </View>
         <View style={styles.card}>
-          <Chips
+          <Select
             label="What can you cook with?"
+            placeholder="Add equipment"
             options={APPLIANCES}
             value={form.appliances}
-            onChange={(appliances) => change({ appliances })}
+            onChange={(id) => change({ appliances: toggle(form.appliances, id) })}
             error={problems.appliances}
           />
+          {form.appliances.length > 0 && (
+            <Chips
+              removable
+              label="Your equipment"
+              options={form.appliances.map((id) => ({ value: id, label: applianceLabel(id), icon: 'close' }))}
+              value={form.appliances}
+              onChange={(appliances) => change({ appliances })}
+            />
+          )}
         </View>
         <View style={styles.card}>
-          <Chips
+          <Select
             label="Allergies of anyone eating"
+            placeholder="Add an allergy"
             options={ALLERGIES}
             value={form.allergies}
-            onChange={(allergies) => change({ allergies: pickAllergies(form.allergies, allergies) })}
+            onChange={(id) => (id === OTHER ? setTyped('') : change({ allergies: pickAllergies(form.allergies, toggle(form.allergies, id)) }))}
             error={problems.allergies}
           />
+          <Sheet visible={typed !== null} onClose={closeTyped} title="Other (custom allergy)">
+            {/* Only the note scrolls, so the box and the button stay above the keyboard. */}
+            <ScrollView style={styles.note} keyboardShouldPersistTaps="handled">
+              <Txt color={colors.mute}>
+                Pick from the list when it is there, such as Shellfish for shrimp or prawn. A typed allergy only blocks food with that word in its name.
+              </Txt>
+            </ScrollView>
+            <Field
+              label="Such as: ginger"
+              accessibilityLabel="Custom allergy. Such as: ginger"
+              value={typed ?? ''}
+              onChangeText={(text) => {
+                setTyped(text);
+                setTypedProblem(null);
+              }}
+              onSubmitEditing={addTyped}
+              submitBehavior="submit"
+              returnKeyType="done"
+              error={typedProblem}
+            />
+            <Button label="Add allergy" onPress={addTyped} />
+          </Sheet>
+          {form.allergies.length > 0 && (
+            <Chips
+              removable
+              label="Chosen allergies"
+              options={form.allergies.map((id) => ({ value: id, label: allergyLabel(id), icon: 'close' }))}
+              value={form.allergies}
+              onChange={(allergies) => change({ allergies })}
+            />
+          )}
           <Txt size={14} color={colors.mute}>Read the label on packaged food too. Makers change their ingredients.</Txt>
         </View>
         <View style={styles.card}>
@@ -143,7 +204,7 @@ function Form({ household, foods, first }: { household: Household; foods: Food[]
             />
           )}
           <Txt weight="bold">Diet (optional)</Txt>
-          <Field label="Such as: no pork, less salt" value={form.diet} onChangeText={(diet) => change({ diet })} error={problems.diet} editable={!busy} />
+          <Field label="Such as: no pork, less salt" accessibilityLabel="Diet, optional. Such as: no pork, less salt" value={form.diet} onChangeText={(diet) => change({ diet })} error={problems.diet} editable={!busy} />
         </View>
         <View style={styles.heading}>
           {(incomplete || !!error) && (
@@ -171,5 +232,6 @@ const styles = StyleSheet.create({
   content: { padding: 16, gap: 24 },
   heading: { gap: 6 },
   card: { gap: 16, padding: 16, borderRadius: radius.card, backgroundColor: colors.paper },
+  note: { flexGrow: 0, flexShrink: 1 },
   center: { textAlign: 'center' },
 });

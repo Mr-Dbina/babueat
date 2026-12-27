@@ -1,7 +1,7 @@
 // Makes a plan or swaps one meal (API-1). Groq only chooses dishes: every ID, allergen and price is checked here.
 // The database and the network are passed in, so Node can test every rule.
 import {
-  allowedIngredients, mealProblems, planCost,
+  allergyName, allowedIngredients, mealProblems, planCost,
   type Amount, type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type PricedIngredient, type Region,
 } from './budget.ts';
 
@@ -86,6 +86,11 @@ export const groceryList = (items: ReturnType<typeof planCost>['items'], priced:
   return { ...item, price_label: label, price_date: date };
 });
 
+// 'oven' was saved for an oven toaster before the app offered an oven.
+const APPLIANCE_NAMES: Record<string, string> = { oven: 'oven toaster', 'baking-oven': 'oven' };
+/** Saved equipment, for the question to Groq. */
+export const applianceNames = (ids: string[]) => ids.map((id) => APPLIANCE_NAMES[id] ?? id.replaceAll('-', ' ')).join(', ');
+
 const slotKey = ({ day, meal }: Slot) => `day${day}_${meal}`;
 
 function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: number, feedback: string) {
@@ -102,8 +107,8 @@ function groqRequest(job: Job, allowed: PricedIngredient[], left_centavos: numbe
     'Food is bought in the steps shown, so a whole pack is paid for even if a little is used. Use packs in several meals.',
     'Use at most 5 ingredients in a meal. Only the IDs in the list exist: leave out anything else, also a seasoning such as pepper.',
     'Give each meal a short, real dish name that fits its ingredients.',
-    `Cooking equipment: ${appliances.join(', ')}.`,
-    allergies.length > 0 && `Allergies: ${allergies.join(', ')}. Never use these, and never write them in a dish name, not even as "no ${allergies[0]}".`,
+    `Cooking equipment: ${applianceNames(appliances)}.`,
+    allergies.length > 0 && `Allergies: ${allergies.map(allergyName).join(', ')}. Never use these, and never write them in a dish name, not even as "no ${allergyName(allergies[0])}".`,
     diet && `Diet wish, for choosing food only: ${JSON.stringify(diet)}.`,
     home.length > 0 && `Already at home and free: ${home.map((p) => `${p.ingredient_id} ${p.qty} ${units.get(p.ingredient_id)}`).join(', ')}.`,
     'Ingredients, as ID | price | sold in steps of:',

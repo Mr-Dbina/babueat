@@ -1,12 +1,13 @@
 // TEST-2: one household cannot read or change another's data. Uses the live project in .env.local.
 // Run: npm run test:rls
 // It needs the three functions on the server, and does not use Groq.
-// `-- --live` runs only one real plan for 1 day, one recipe and one swap with Groq. `-- --plans` does it for 1, 3 and 7 days.
+// `-- --plan` runs only one real plan for 1 day. `-- --live` runs only one real plan for 1 day, one recipe and one swap with Groq. `-- --plans` does it for 1, 3 and 7 days.
 // Every rule is tested as a signed-in user or as nobody. The secret key makes and deletes the test accounts,
 // tries bad and duplicate prices, and calls the database functions that only the server may use.
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { ALLERGENS } from '../supabase/functions/_shared/budget.ts';
 import { readCatalog } from './build_seed.ts';
 
 const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
@@ -277,7 +278,7 @@ async function savingPlans() {
   must('B becomes allergic to egg', await db.from('households').update({ allergies: ['egg'] }).eq('id', household).select());
   const count = async () => must('count plans', await db.from('plans').select('id').eq('household_id', household)).length;
   const plans = await count();
-  refused('TEST-1: a plan with an allergen', await save(household, newPlan()), RAISED);
+  refused('TEST-1: a plan with an allergen', await save(household, { ...newPlan(), allergies: ['egg'] }), RAISED);
   must('B is no longer allergic', await db.from('households').update({ allergies: [] }).eq('id', household).select());
   refused('a plan with unknown food', await save(household, newPlan('truffle')), RAISED);
   check('a refused plan leaves nothing behind', (await count()) === plans && (await current())[0]?.id === second);
@@ -316,6 +317,42 @@ async function savingPlans() {
   check('blocked: the 31st new recipe of the day', over.error?.message === 'recipe_limit', over);
   must('move the requests to yesterday', await admin.from('plan_requests').update({ manila_day: '2026-01-01' }).eq('household_id', household).select());
   check('the next day starts at zero', !(await start(household)).error);
+}
+
+/** private.known_allergies, tried as a signed-in member, and the check for an allergy that was added while Groq was choosing. */
+async function allergyRules() {
+  const { db, household } = await newMember('allergies');
+  console.log('\nAllergies');
+  const set = (allergies: unknown) => db.from('households').update({ allergies }).eq('id', household).select('allergies');
+  const good: [string, string[]][] = [
+    ['all 25 presets', ALLERGENS], ...ALLERGENS.map((a): [string, string[]] => [a, [a]]), ['no allergies', []],
+    ...['other:ginger', 'other:red dye 40', 'other:piña', "other:st john's", 'other:ab', `other:${'a'.repeat(40)}`].map((a): [string, string[]] => [a, ['garlic', a]]),
+  ];
+  for (const [name, list] of good) {
+    const saved = await set(list);
+    check(`a member saves ${name}`, !saved.error && isDeepStrictEqual(saved.data, [{ allergies: list }]), saved);
+  }
+  const bad = ['other', 'other:', 'other:a', 'other: ginger', 'other:ginger ', 'other:Ginger', 'other:-ab', 'other:a|b', 'other:a\nb', `other:${'a'.repeat(41)}`, 'peanuts', 'Garlic', ''];
+  for (const a of bad) refused(`the allergy ${JSON.stringify(a)}`, await set(['egg', a]), BAD_VALUE);
+  refused('an empty value in the list', await set([null]), BAD_VALUE);
+  refused('41 allergies', await set(Array.from({ length: 41 }, (_, i) => `other:food ${i}`)), BAD_VALUE);
+  refused('a typed allergy as a food tag', await admin.from('ingredients').update({ allergens: ['other:ginger'] }).eq('id', 'ginger'), BAD_VALUE);
+
+  const plans = async () => must('count plans', await db.from('plans').select('id').eq('household_id', household)).length;
+  const cases: [string, string[], string[] | undefined, boolean][] = [
+    ['a typed allergy that the server did not check', ['other:ginger'], [], false],
+    ['a preset that the server did not check', ['milk', 'garlic'], ['milk'], false],
+    ['a server that does not send the allergies', ['garlic'], undefined, false],
+    ['allergies that were all checked', ['garlic', 'other:ginger'], ['garlic', 'other:ginger'], true],
+    ['an allergy that was removed meanwhile', [], ['garlic'], true],
+  ];
+  for (const [name, now, checked, allowed] of cases) {
+    must('set allergies', await set(now));
+    const before = await plans();
+    const { error } = await save(household, { ...newPlan(), allergies: checked });
+    const added = (await plans()) - before;
+    check(`save_plan ${allowed ? 'accepts' : 'refuses'} ${name}`, allowed ? !error && added === 1 : error?.message === 'setup_changed' && added === 0, { error, added });
+  }
 }
 
 const invoke = async (db: SupabaseClient, name: string, body: Row) => {
@@ -357,6 +394,14 @@ async function serverFunctions() {
   must('an egg allergy', await db.from('households').update({ allergies: ['egg'] }).eq('id', household).select());
   const unsafe = await invoke(db, 'get-recipe', { meal_id: meal.id });
   check('TEST-1: a saved recipe with a new allergy is not returned', unsafe.code === 'setup_changed' && !unsafe.data, unsafe);
+  const garlic: string = must('a plan with garlic', await save(household, { ...newPlan('garlic'), allergies: ['egg'] }));
+  const [fried] = must('read the meal', await db.from('plan_meals').select('id').eq('plan_id', garlic).eq('meal', 'lunch'));
+  must('save steps', await admin.from('plan_meals').update({ steps }).eq('id', fried.id).select());
+  for (const allergy of ['garlic', 'other:garlic']) {
+    must('a new allergy', await db.from('households').update({ allergies: [allergy] }).eq('id', household).select());
+    const reopened = await invoke(db, 'get-recipe', { meal_id: fried.id });
+    check(`get-recipe: a saved recipe is not returned after adding ${allergy}`, reopened.code === 'setup_changed' && !reopened.data, reopened);
+  }
   must('no allergy', await db.from('households').update({ allergies: [] }).eq('id', household).select());
 }
 
@@ -372,8 +417,11 @@ async function ticksArrive() {
     await new Promise<void>((resolve, reject) => {
       const late = setTimeout(() => reject(new Error('Realtime did not start within 20 seconds')), 20_000);
       db.channel(`test:${randomUUID()}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, ...e.new }))
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, ...e.new }))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'grocery_items', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, event: e.eventType, ...e.new }))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'plans', filter: `household_id=eq.${a.household}` }, (e) => events.push({ table: e.table, event: e.eventType, ...e.new }))
+        // Without a filter, as an attacker would: row-level security does not cover these events.
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'grocery_items' }, (e) => events.push({ table: e.table, event: e.eventType, ...e.old }))
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'plans' }, (e) => events.push({ table: e.table, event: e.eventType, ...e.old }))
         .on('system', {}, (e) => {
           clearTimeout(late);
           if (e.status === 'ok') resolve();
@@ -394,16 +442,26 @@ async function ticksArrive() {
   check(`client B receives client A's tick, ${Date.now() - began} ms`, arrived, seen);
   const { error } = await savePrice(a.household, { total_centavos: 4200, groceries: [eggs(2), rice] });
   check('client B receives the new total', !error && await until(() => seen.some((e) => e.table === 'plans' && e.total_centavos === 4200)), seen);
+  // This list has no rice, so its row is deleted. The changed plan is what tells the other phone to load the list again.
+  const removed = await savePrice(a.household, { total_centavos: 1800, groceries: [eggs(2)] });
+  check('client B is told to refresh when a grocery is removed', !removed.error &&
+    await until(() => seen.some((e) => e.table === 'plans' && e.event === 'UPDATE' && e.total_centavos === 1800)), { removed, seen });
+  const left = must('B reads the list', await b.db.from('grocery_items').select('ingredient_id').eq('plan_id', plan));
+  check('client B then reads the list without that grocery', isDeepStrictEqual(left, [{ ingredient_id: 'egg-medium' }]), left);
   // The same changes would have reached the outsider by now.
   await new Promise((resolve) => setTimeout(resolve, 2000));
+  const deletes = (events: Row[]) => events.filter((e) => e.event === 'DELETE');
+  check(`SEC-1: an outsider receives 0 DELETE events, got ${deletes(leaked).length}`, deletes(leaked).length === 0, deletes(leaked));
+  check(`SEC-1: a member receives 0 DELETE events, got ${deletes(seen).length}`, deletes(seen).length === 0, deletes(seen));
   check('blocked: someone outside the household receives nothing', leaked.length === 0, leaked);
 }
 
 /** Real plans from Groq. Its free plan allows 8,000 tokens a minute, so it waits between plans. */
 async function realPlans() {
-  const live = process.argv.includes('--live');
+  const one = process.argv.includes('--plan');
+  const live = one || process.argv.includes('--live');
   const { db, household } = await newMember('plans');
-  must('setup', await db.from('households').update({ people: 2, appliances: ['stove'], allergies: ['egg'] }).eq('id', household).select());
+  must('setup', await db.from('households').update({ people: 2, appliances: ['stove'], allergies: ['egg', 'garlic', 'other:ginger'] }).eq('id', household).select());
   const ask = async (body: Row) => {
     const began = Date.now();
     const { error } = await db.functions.invoke('generate-plan', { body });
@@ -411,7 +469,7 @@ async function realPlans() {
     return { ok: !error, detail: `${((Date.now() - began) / 1000).toFixed(1)} s ${error ? `${error.message} ${code}` : ''}` };
   };
   const read = async () => must('read the plan', await db.from('plans')
-    .select('budget_centavos, total_centavos, plan_meals(id, day, meal, dish), grocery_items(cost_centavos)').eq('household_id', household).eq('status', 'current').single());
+    .select('budget_centavos, total_centavos, plan_meals(id, day, meal, dish, ingredients), grocery_items(cost_centavos)').eq('household_id', household).eq('status', 'current').single());
   const wait = () => new Promise((resolve) => setTimeout(resolve, Number(process.env.GROQ_PAUSE ?? 62_000)));
 
   console.log('\nReal plans');
@@ -423,9 +481,12 @@ async function realPlans() {
       const sum = plan.grocery_items.reduce((total, g) => total + g.cost_centavos, 0);
       check(`${days * 3} meals, total ${plan.total_centavos} of ${plan.budget_centavos} centavos`, plan.plan_meals.length === days * 3 && sum === plan.total_centavos);
       for (const m of plan.plan_meals.slice(0, 3)) console.log(`      day ${m.day} ${m.meal}: ${m.dish}`);
+      const used = plan.plan_meals.flatMap((m) => [m.dish, ...m.ingredients.map((i: { ingredient_id: string }) => i.ingredient_id)]).join(', ');
+      check('no egg, garlic or ginger in it', !/egg(?!plant)|garlic|ginger/i.test(used), used);
     }
     if (!live) await wait();
   }
+  if (one) return;
   const [meal] = (await read()).plan_meals;
   for (const name of ['a new recipe', 'the same recipe again']) {
     const began = Date.now();
@@ -461,8 +522,9 @@ async function cleanUp() {
 
 try {
   // Each part has its own households, so they run at the same time.
-  const parts = process.argv.includes('--live') ? [] : [run, savingPlans, serverFunctions, ticksArrive];
-  if (process.argv.includes('--plans') || process.argv.includes('--live')) parts.push(realPlans);
+  const groqOnly = process.argv.includes('--live') || process.argv.includes('--plan');
+  const parts = groqOnly ? [] : [run, savingPlans, allergyRules, serverFunctions, ticksArrive];
+  if (process.argv.includes('--plans') || groqOnly) parts.push(realPlans);
   for (const part of await Promise.allSettled(parts.map((start) => start()))) {
     if (part.status === 'rejected') failures.push(`Stopped early: ${part.reason instanceof Error ? part.reason.message : part.reason}`);
   }

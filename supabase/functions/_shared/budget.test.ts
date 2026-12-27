@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  ALLERGENS, allergensInText, allowedIngredients, choosePrice, mealProblems, planCost,
+  ALLERGENS, allergensInText, allowedIngredients, choosePrice, hasAllergen, isKnownAllergy, mealProblems, planCost,
   type HouseholdPrice, type Ingredient, type Meal, type OfficialPrice, type Region,
 } from './budget.ts';
 
 // Made-up numbers chosen for easy arithmetic. They are test inputs, not app prices.
 const ingredient = (id: string, price_qty: number | null, buy_step: number | null, allergens: string[] = []): Ingredient =>
-  ({ id, price_qty, buy_step, allergens });
+  ({ id, name: id, price_qty, buy_step, allergens });
 const rice = ingredient('rice', 1000, 100);
 const egg = ingredient('egg', 1, 1, ['egg']);
 const soy = ingredient('soy-sauce', 350, 350, ['soy', 'wheat']);
@@ -103,6 +103,47 @@ test('eggplant is not egg and coconut milk is not milk', () => {
   assert.deepEqual(allergensInText('Coconut milk, then fresh milk', ['milk']), ['milk']);
 });
 
+test('each new preset is found in English and Filipino', () => {
+  const cases: [string, string][] = [
+    ['tree-nuts', 'Top with cashews'], ['tree-nuts', 'Pili nuts'], ['mustard', 'Burong mustasa'], ['celery', 'Add kintsay'], ['lupin', 'Lupin flour'],
+    ['mollusks', 'Adobong pusit'], ['mollusks', 'Steamed Mussels'], ['corn', 'Thicken with cornstarch'], ['coconut', 'Ginataang kalabasa'],
+    ['garlic', 'Fry the bawang'], ['onion', 'Slice the onions'], ['tomato', 'Two tomatoes'], ['potato', 'Mashed potatoes'], ['banana', 'Nilagang saging'],
+    ['avocado', 'Avocado shake'], ['kiwi', 'Kiwis'], ['strawberry', 'Fresh strawberries'], ['cocoa', 'Champorado'], ['cocoa', 'Dark chocolate'], ['yeast', 'Toasted pandesal'],
+  ];
+  for (const [allergy, text] of cases) assert.deepEqual(allergensInText(text, [allergy]), [allergy], text);
+  assert.deepEqual(new Set(cases.map(([a]) => a)), new Set(ALLERGENS.slice(8)));
+});
+test('words that only look like a new preset are left alone', () => {
+  const cases: [string, string][] = [
+    ['corn', 'Corned beef with peppercorn'], ['potato', 'Boiled sweet potatoes'], ['tree-nuts', 'Peanut, coconut and nutmeg'], ['coconut', 'Cocoa'],
+  ];
+  for (const [allergy, text] of cases) assert.deepEqual(allergensInText(text, [allergy]), [], text);
+});
+test('a typed allergy matches whole words, in any case, number or accent', () => {
+  const cases: [string, string, boolean][] = [
+    ['other:ginger', 'Add the GINGER.', true], ['other:ginger', 'Gingerbread', false], ['other:mangoes', 'Green mango', true], ['other:mango', 'Two mangoes', true],
+    ['other:cherry', 'Cherries', true], ['other:cherries', 'One cherry', true], ['other:piña', 'Pina colada', true], ['other:pina', 'PIÑA', true],
+    ['other:black pepper', 'black-pepper', true], ['other:black-pepper', 'Black  pepper', true], ['other:black pepper', 'Bell pepper', false], ['other:ñame', 'may ñame', true],
+    ["other:st john's bread", 'St John’s bread', true], ['other:prawn', 'Shrimp', false], ['other:a-', 'Boil water', false],
+  ];
+  for (const [allergy, text, found] of cases) assert.equal(allergensInText(text, [allergy]).length > 0, found, `${allergy} in ${text}`);
+});
+test('only typed allergies in the saved form are accepted', () => {
+  for (const good of ['other:ab', 'other:red dye 40', 'other:piña', "other:o'brien", `other:${'a'.repeat(40)}`]) assert.ok(isKnownAllergy(good), good);
+  const bad = ['other', 'other:', 'other:a', 'other: ab', 'other:ab ', 'other:Ginger', 'other:-ab', 'other:a|b', 'other:.*', 'other:a\nb', `other:${'a'.repeat(41)}`, 'constructor'];
+  for (const text of bad) assert.throws(() => allergensInText('x', [text]), /Unknown allergy/, text);
+});
+test('a typed allergy blocks food by its name, and a preset by its tags', () => {
+  const ginger = { ...ingredient('ginger', 1000, 100), name: 'Ginger (luya)' };
+  assert.ok(hasAllergen(ginger, ['other:luya']));
+  assert.ok(hasAllergen(ginger, ['other:ginger']));
+  assert.ok(!hasAllergen(ginger, ['garlic', 'other:galangal']));
+  assert.ok(hasAllergen(ingredient('corned-beef', 150, 150, ['garlic']), ['garlic']));
+  assert.deepEqual(ids(allow(['other:rice'])), ['egg', 'soy-sauce']);
+  assert.equal(mealProblems([meal(['rice', 200])], allow(), ['other:rice']).length, 1);
+  assert.equal(mealProblems([{ ...meal(['rice', 200]), dish: 'Ginger rice' }], allow(), ['other:ginger']).length, 1);
+});
+
 // COST-2 to COST-4 and TEST-3: the total
 test('an ingredient is added up across the plan before rounding', () => {
   // 150 g + 150 g = 300 g = 15.00. Rounding each meal first would give 20.00.
@@ -153,6 +194,13 @@ test('the real price files give 78 usable ingredients in both regions, with know
     ingredient(r.id, Number(r.price_qty) || null, Number(r.buy_step) || null, r.allergens ? r.allergens.split('|') : []));
   assert.equal(real.length, 88);
   for (const i of real) for (const a of i.allergens) assert.ok(ALLERGENS.includes(a), `${i.id}: ${a}`);
+  // Food in the real list for each new preset that has any.
+  const blocked = (allergy: string) => real.filter((i) => hasAllergen(i, [allergy])).map((i) => i.id);
+  for (const [allergy, id] of [['corn', 'corn-sweet'], ['coconut', 'coconut-milk'], ['garlic', 'garlic'], ['onion', 'onion-red'], ['tomato', 'tomato'],
+    ['potato', 'potato'], ['banana', 'banana-saba'], ['mollusks', 'squid'], ['yeast', 'bread-loaf'], ['celery', 'noodles-mami'], ['mustard', 'luncheon-meat']]) {
+    assert.ok(blocked(allergy).includes(id), `${allergy}: ${id}`);
+  }
+  assert.ok(!blocked('potato').includes('kamote'));
   for (const region of ['NCR', 'BICOL'] as const) {
     assert.equal(allowedIngredients(real, { region, allergies: [], dislikes: [] }, realPrices, []).length, 78);
   }

@@ -32,7 +32,8 @@ export function DayPills({ label, value, onChange }: Props) {
 
 const styles = StyleSheet.create({
   wrap: { gap: 8 },
-  row: { flexDirection: 'row', gap: 4 },
+  // The margin gives each day 44 px, with its share of the gaps, inside a card on a 360 px screen.
+  row: { flexDirection: 'row', gap: 4, marginHorizontal: -6 },
   pill: {
     // Seven 44 px minimums do not fit inside a card on a 360 to 393 px screen, and the last one wrapped.
     flex: 1, minWidth: 0, alignItems: 'center', minHeight: 48, borderRadius: 14,

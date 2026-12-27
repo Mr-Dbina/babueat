@@ -1,7 +1,7 @@
 // Returns the cooking steps of one meal (API-2). Groq writes them once, and allergies are checked on every call (NFR-4).
 // The database and the network are passed in, so Node can test every rule.
-import { allergensInText, type Amount } from './budget.ts';
-import { isRecord, isUuid, PlanError } from './plan.ts';
+import { allergensInText, allergyName, hasAllergen, type Amount } from './budget.ts';
+import { applianceNames, isRecord, isUuid, PlanError } from './plan.ts';
 
 export type RecipeMeal = {
   household_id: string;
@@ -39,8 +39,8 @@ function recipeRequest({ dish, servings, foods, ingredients, appliances, allergi
       return `${food?.name ?? ingredient_id} ${qty} ${food?.unit ?? ''}`;
     }).join(', ')}.`,
     'Use every ingredient. Use nothing else except water: no other seasoning, oil or garnish.',
-    `Cooking equipment: ${appliances.join(', ')}. Use nothing that needs other equipment.`,
-    allergies.length > 0 && `Allergies: ${allergies.join(', ')}. Never write these words, not even as "no ${allergies[0]}".`,
+    `Cooking equipment: ${applianceNames(appliances)}. Use nothing that needs other equipment.`,
+    allergies.length > 0 && `Allergies: ${allergies.map(allergyName).join(', ')}. Never write these words, not even as "no ${allergyName(allergies[0])}".`,
     // The screen scales the amounts, and the steps stay the same.
     'Do not write ingredient amounts or the number of people. Do write times, heat levels and how to see that meat, fish or egg is fully cooked.',
     'Write 3 to 8 short steps in simple English, without numbers in front.',
@@ -86,7 +86,7 @@ function readSteps(text: string): string[] | null {
 function assertSafeMeal({ dish, ingredients, foods, allergies }: RecipeMeal) {
   const unsafe = allergensInText(dish, allergies).length > 0 || ingredients.some(({ ingredient_id }) => {
     const food = foods.find((f) => f.id === ingredient_id);
-    return !food || food.allergens.some((a) => allergies.includes(a));
+    return !food || hasAllergen(food, allergies);
   });
   if (unsafe) throw new PlanError('setup_changed');
 }
@@ -119,7 +119,7 @@ export async function getRecipe(body: unknown, userId: string, store: RecipeStor
         if (!(await store.save(mealId, meal, steps))) throw new PlanError('meal_changed');
         return recipe(meal, steps);
       }
-      feedback = `Your last answer was refused: ${found ? `it mentions ${found.join(', ')}` : 'it was not readable, or had too many or too long steps'}.`;
+      feedback = `Your last answer was refused: ${found ? `it mentions ${found.map(allergyName).join(', ')}` : 'it was not readable, or had too many or too long steps'}.`;
       console.error(feedback);
     }
     throw new PlanError('bad_reply', feedback);

@@ -10,7 +10,8 @@ type Props = Omit<TextInputProps, 'style' | 'placeholder' | 'secureTextEntry'> &
   password?: boolean;
 };
 
-export function Field({ label, error, password = false, onFocus, onBlur, ...props }: Props) {
+/** `label` is also the hint inside the box. Give `accessibilityLabel` too when it does not name the field by itself. */
+export function Field({ label, accessibilityLabel = label, error, password = false, onFocus, onBlur, ...props }: Props) {
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
   return (
@@ -21,7 +22,7 @@ export function Field({ label, error, password = false, onFocus, onBlur, ...prop
           {...props}
           placeholder={label}
           placeholderTextColor={colors.mute}
-          accessibilityLabel={error ? `${label}. ${error}` : label}
+          accessibilityLabel={error ? `${accessibilityLabel}. ${error}` : accessibilityLabel}
           secureTextEntry={password && !shown}
           autoCorrect={false}
           onFocus={(e) => {

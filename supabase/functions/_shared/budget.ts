@@ -3,6 +3,7 @@
 export type Region = 'NCR' | 'BICOL';
 export type Ingredient = {
   id: string;
+  name: string;
   price_qty: number | null;
   buy_step: number | null;
   allergens: string[];
@@ -35,7 +36,7 @@ export type Meal = { dish: string; ingredients: Amount[] };
 // Words that reveal an allergen in a dish title or recipe step, in English and Filipino.
 // Deliberately broad: a false alarm costs a retry, a miss could hurt someone.
 // shortcut: a fixed word list misses unusual names, extend it when one turns up.
-const ALLERGEN_WORDS: Record<string, string> = {
+export const ALLERGEN_WORDS: Record<string, string> = {
   peanut: 'peanut|mani|kare-kare',
   milk: 'milk|gatas|cheese|keso|butter|mantikilya|cream|yogurt|evaporada|condensada',
   egg: 'egg|itlog|mayonnaise|mayo',
@@ -44,13 +45,42 @@ const ALLERGEN_WORDS: Record<string, string> = {
   soy: 'soy|soya|soybean|toyo|tofu|tokwa|taho|tausi|miso|oyster sauce',
   wheat: 'wheat|flour|harina|bread|breadcrumb|tinapay|pandesal|pasta|spaghetti|macaroni|canton|miswa|misua|lumpia wrapper|soy sauce|toyo|oyster sauce',
   sesame: 'sesame|linga',
+  'tree-nuts': 'tree nut|nut|almond|cashew|kasuy|kasoy|walnut|pistachio|hazelnut|pecan|macadamia|brazil nut|pili|pine nut|chestnut|kastanyas|praline|marzipan|nougat|nutella|pesto',
+  mustard: 'mustard|mustasa|dijon',
+  celery: 'celery|celeriac|kintsay|kinchay',
+  lupin: 'lupin|lupine|lupini',
+  mollusks: 'mollusk|mollusc|shellfish|mussel|tahong|oyster|talaba|squid|pusit|calamari|clam|halaan|tulya|scallop|octopus|pugita|cuttlefish|abalone|snail|kuhol|oyster sauce',
+  corn: 'corn|mais|maize|cornstarch|cornflour|cornmeal|cornflake|popcorn|polenta|tortilla|nacho|binatog|maja blanca|bihon',
+  coconut: 'coconut|coco|niyog|gata|buko|macapuno|latik|ginataan|ginataang|guinataan|guinataang|bicol express|laing|biko|binignit',
+  garlic: 'garlic|garlicky|bawang|aioli|sinangag',
+  onion: 'onion|sibuyas|shallot|scallion|leek|chive|bistek',
+  tomato: 'tomato|kamatis|ketchup|catsup|marinara|pomodoro|salsa|afritada|menudo|mechado|kaldereta|caldereta',
+  potato: 'potato|patatas|french fries|hash brown',
+  banana: 'banana|saging|saba|lakatan|latundan|plantain|turon|maruya',
+  avocado: 'avocado|abokado|abukado|guacamole',
+  kiwi: 'kiwi|kiwifruit',
+  strawberry: 'strawberry|strawberries|presas',
+  cocoa: 'cocoa|cacao|chocolate|choco|tsokolate|tablea|champorado|mocha|brownie|nutella',
+  yeast: 'yeast|lebadura|bread|breadcrumb|tinapay|pandesal|monay|ensaymada|pizza|vinegar|suka|soy sauce|toyo|oyster sauce',
 };
 export const ALLERGENS = Object.keys(ALLERGEN_WORDS);
+
+// Food whose name has an allergen's word but not the allergen.
+const HARMLESS: Record<string, RegExp> = { milk: /coconut milk|peanut butter|cream dory/g, potato: /sweet potato/g };
+
+/** In front of an allergy that someone typed. */
+export const CUSTOM = 'other:';
+// The rule of private.known_allergies in the database, for Latin letters only. No `\p{L}`: the app uses this too.
+const CUSTOM_ALLERGY = /^other:[a-z0-9\u00df-\u024f][a-z0-9\u00df-\u024f '-]{1,39}$/;
+export const isKnownAllergy = (a: string) =>
+  ALLERGENS.includes(a) || (CUSTOM_ALLERGY.test(a) && a === a.toLowerCase() && !a.endsWith(' '));
+/** For the question to Groq. */
+export const allergyName = (a: string) => a.replace(CUSTOM, '');
 
 const AREA_LABEL = { NCR: 'Metro Manila price', BICOL: 'Bicol price', PH: 'Suggested price' };
 
 function assertKnownAllergies(allergies: string[]) {
-  const unknown = allergies.filter((a) => !ALLERGENS.includes(a));
+  const unknown = allergies.filter((a) => !isKnownAllergy(a));
   if (unknown.length) throw new Error(`Unknown allergy: ${unknown.join(', ')}`);
 }
 
@@ -95,30 +125,46 @@ export function allowedIngredients(
   assertKnownAllergies(setup.allergies);
   return ingredients.flatMap((ingredient) => {
     if (setup.dislikes.includes(ingredient.id)) return [];
-    if (ingredient.allergens.some((a) => setup.allergies.includes(a))) return [];
+    if (hasAllergen(ingredient, setup.allergies)) return [];
     const price = choosePrice(ingredient, setup.region, official, household);
     return price ? [{ ...ingredient, price }] : [];
   });
 }
 
+// "Piña" and "pina" are the same word.
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[‘’]/g, "'").toLowerCase();
+
+/** A typed allergy as it may appear in a text: "mangoes" also finds "mango", and "cherry" also finds "cherries". */
+function typedWords(allergy: string) {
+  const name = fold(allergyName(allergy)).replace(/[ '-]+$/, '');
+  const others = [name.replace(/ies$/, 'y'), name.replace(/es$/, ''), name.replace(/s$/, ''), name.replace(/y$/, 'ies')];
+  return [name, ...others.filter((form) => form.length > 2)].join('|');
+}
+
 export function allergensInText(text: string, allergies: string[]): string[] {
   assertKnownAllergies(allergies);
+  const folded = fold(text);
   return allergies.filter((allergy) => {
-    const checked = allergy === 'milk' ? text.replace(/coconut milk|peanut butter|cream dory/gi, '') : text;
-    return new RegExp(`\\b(${ALLERGEN_WORDS[allergy]})(s|es)?\\b`, 'i').test(checked);
+    const words = (ALLERGEN_WORDS[allergy] ?? typedWords(allergy)).replace(/[ -]+/g, '[\\s-]+');
+    const checked = HARMLESS[allergy] ? folded.replace(HARMLESS[allergy], '') : folded;
+    return new RegExp(`(?<![a-z0-9])(${words})(s|es)?(?![a-z0-9])`).test(checked);
   });
 }
+
+/** By its tags, and by its name, because no food is tagged with a typed allergy. */
+export const hasAllergen = ({ id, name, allergens }: Pick<Ingredient, 'id' | 'name' | 'allergens'>, allergies: string[]) =>
+  allergens.some((a) => allergies.includes(a)) || allergensInText(`${id.replaceAll('-', ' ')}, ${name}`, allergies).length > 0;
 
 /** Checks Groq's reply. An empty list means the meals are safe to cost and save. */
 export function mealProblems(meals: Meal[], allowed: PricedIngredient[], allergies: string[]): string[] {
   const byId = new Map(allowed.map((i) => [i.id, i]));
   return meals.flatMap(({ dish, ingredients }) => {
-    const problems = allergensInText(dish, allergies).map((a) => `${dish}: the name mentions ${a}`);
+    const problems = allergensInText(dish, allergies).map((a) => `${dish}: the name mentions ${allergyName(a)}`);
     if (!ingredients.length) problems.push(`${dish}: no ingredients`);
     for (const { ingredient_id, qty } of ingredients) {
       const ingredient = byId.get(ingredient_id);
       if (!ingredient) problems.push(`${dish}: ${ingredient_id} is not allowed`);
-      else if (ingredient.allergens.some((a) => allergies.includes(a))) problems.push(`${dish}: ${ingredient_id} contains an allergen`);
+      else if (hasAllergen(ingredient, allergies)) problems.push(`${dish}: ${ingredient_id} contains an allergen`);
       if (!Number.isSafeInteger(qty) || qty <= 0) problems.push(`${dish}: bad amount of ${ingredient_id}`);
     }
     return problems;

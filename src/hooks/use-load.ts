@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 
-type Loading<T> = { data?: T; problem?: string };
+type Loading<T> = { data?: T; problem?: string; /** The last refresh failed, so `data` may be old. */ stale?: boolean };
+
+/** A failed reload leaves what is on the screen. */
+export const afterFailure = <T>(now: Loading<T>, e: unknown): Loading<T> =>
+  now.data === undefined ? { problem: e instanceof Error ? e.message : 'Something went wrong. Try again.' } : { ...now, stale: true };
 
 /** Runs `request` when the screen opens. `request` needs useCallback, because a new one loads again. */
 export function useLoad<T>(request: () => Promise<T>) {
@@ -11,8 +15,7 @@ export function useLoad<T>(request: () => Promise<T>) {
     let open = true;
     request().then(
       (data) => open && setState({ data }),
-      // A failed reload leaves what is on the screen.
-      (e) => open && setState((now) => (now.data === undefined ? { problem: e instanceof Error ? e.message : 'Something went wrong. Try again.' } : now)),
+      (e) => open && setState((now) => afterFailure(now, e)),
     );
     return () => {
       open = false;

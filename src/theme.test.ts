@@ -28,8 +28,16 @@ test('NFR-5: text is at least 4.5:1 on every surface it is used on', () => {
   }
 });
 
-test('NFR-5: control outlines and ticks are at least 3:1', () => {
-  const pairs: [Name, Name][] = [['outline', 'white'], ['outline', 'paper'], ['leaf', 'paper'], ['white', 'leaf']];
+test('NFR-5: control outlines, icons and ticks are at least 3:1', () => {
+  const pairs: [Name, Name][] = [
+    ['outline', 'white'], ['outline', 'paper'], ['leaf', 'paper'], ['white', 'leaf'],
+    // The box of a focused field, a chosen pill and the slider thumb, then the main button on the page.
+    ['deep', 'white'], ['deep', 'paper'], ['deep', 'bg'],
+    // The box of a field with an error, the error card, and the Remove icon.
+    ['danger', 'white'], ['danger', 'paper'], ['danger', 'bg'],
+    // The filled part of the slider against the rest, and icons on buttons and lists.
+    ['leaf', 'line'], ['ink', 'white'], ['ink', 'paper'], ['mute', 'paper'],
+  ];
   for (const [shape, surface] of pairs) {
     const ratio = contrast(colors[shape], colors[surface]);
     assert.ok(ratio >= 3, `${shape} on ${surface} is ${ratio.toFixed(2)}`);
