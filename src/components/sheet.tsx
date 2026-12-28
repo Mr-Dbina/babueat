@@ -55,7 +55,8 @@ function Panel({ open, app, onClose, title, children }: PanelProps) {
   const { height } = useWindowDimensions();
   const own = useSafeAreaInsets();
   const keyboard = useReanimatedKeyboardAnimation();
-  const safe = Math.max(own.bottom, app.bottom, 16);
+  const bar = Math.max(own.bottom, app.bottom);
+  const safe = Math.max(bar, 16);
   // The panel reaches the screen bottom, behind the keyboard. KeyboardAvoidingView is wrong here: it measures the
   // app window, which Android already shrinks behind a Modal, so it takes the keyboard height off twice.
   const moving = useAnimatedStyle(() => ({
@@ -74,6 +75,8 @@ function Panel({ open, app, onClose, title, children }: PanelProps) {
         </View>
       </Press>
       {children}
+      {/* Android draws white navigation icons over a sheet, so they need a dark surface. */}
+      <View pointerEvents="none" style={[styles.bar, { height: bar }]} />
     </Animated.View>
   );
 }
@@ -89,4 +92,5 @@ const styles = StyleSheet.create({
   handle: { alignSelf: 'center', width: 40, height: 4, borderRadius: 2, backgroundColor: colors.outline },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   title: { flex: 1 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.deep },
 });

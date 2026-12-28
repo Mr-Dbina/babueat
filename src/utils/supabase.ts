@@ -28,10 +28,3 @@ AppState.addEventListener('change', (state) => {
   if (state === 'active') supabase.auth.startAutoRefresh();
   else supabase.auth.stopAutoRefresh();
 });
-
-/** Whether Google login is switched on in the Supabase dashboard. */
-export async function googleEnabled(): Promise<boolean> {
-  const response = await request(`${url}/auth/v1/settings`, { headers: { apikey: key! } });
-  if (!response.ok) throw { status: response.status };
-  return (await response.json()).external?.google === true;
-}

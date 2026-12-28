@@ -5,7 +5,7 @@ import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { useToast } from '@/components/toast';
 import { useSubmit } from '@/hooks/use-submit';
-import { openGoogle, signUp } from '@/utils/auth';
+import { logInWithGoogle, signUp } from '@/utils/auth';
 import { emailProblem, MIN_PASSWORD, newPasswordProblem } from '@/utils/credentials';
 
 export default function SignUpScreen() {
@@ -61,7 +61,7 @@ export default function SignUpScreen() {
           if (!emailError && !passwordError) create();
         }}
       />
-      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => submit('google', openGoogle)} />
+      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => submit('google', logInWithGoogle)} />
       <AuthFooter question="Already have an account?" label="Log in" disabled={!!busy} onPress={() => router.dismissTo('/')} />
     </AuthScreen>
   );

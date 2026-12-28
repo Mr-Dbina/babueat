@@ -22,6 +22,12 @@ const BY_CODE = new Map([
   ['bad_code_verifier', EXPIRED],
   // The app starts a link and must finish it, so a link asked for on another phone fails here.
   ['pkce_code_verifier_not_found', EXPIRED],
+  ['provider_disabled', 'Google login is not ready yet. Use your email instead.'],
+  // Codes from react-native-nitro-google-signin.
+  ['PLAY_SERVICES_NOT_AVAILABLE', 'Google login needs Google Play services. Update them in the Play Store, or use your email instead.'],
+  ['DEVELOPER_ERROR', 'Google does not recognise this copy of BabuEat. Install the newest one, or use your email instead.'],
+  ['ONE_TAP_START_FAILED', 'Google login did not open. Check your connection and try again.'],
+  ['no_google_account', 'No Google account was found on this phone. Add one in the phone settings, or use your email instead.'],
   // PlanError codes from supabase/functions/_shared/plan.ts.
   ['not_signed_in', 'Your login has ended. Log in again.'],
   ['not_found', 'This plan was replaced or is no longer yours. Go back and open the current one.'],
@@ -44,6 +50,8 @@ export function problemText(error: unknown): string {
   const { name = '', code = '', status, message = '' } = (error ?? {}) as { name?: string; code?: string; status?: number; message?: string };
   const known = BY_CODE.get(code);
   if (known) return known;
+  // Supabase gives this one no code.
+  if (/nonce/i.test(message)) return 'Google login did not pass its safety check (nonce). Try again, or use your email instead.';
   if (status === 429) return 'Too many tries. Wait a few minutes, then try again.';
   if (name === 'AuthRetryableFetchError' || /network request failed|fetch failed/i.test(message)) {
     return 'We could not reach BabuEat. Check your connection and try again.';

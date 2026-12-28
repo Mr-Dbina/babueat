@@ -4,7 +4,7 @@ import { AuthFooter, AuthScreen, GoogleButton } from '@/components/auth-screen';
 import { Button } from '@/components/button';
 import { Field } from '@/components/field';
 import { useSubmit } from '@/hooks/use-submit';
-import { logIn, openGoogle } from '@/utils/auth';
+import { logIn, logInWithGoogle } from '@/utils/auth';
 import { emailProblem } from '@/utils/credentials';
 
 export function LoginScreen() {
@@ -20,7 +20,7 @@ export function LoginScreen() {
 
   return (
     <AuthScreen title="What’s on the list?" subtitle="Log in to BabuEat to see your groceries and what’s already in the bag." tilt={tilt} error={error}>
-      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => submit('google', openGoogle)} />
+      <GoogleButton busy={busy === 'google'} disabled={!!busy} onPress={() => submit('google', logInWithGoogle)} />
       <Button variant="link" label={emailOpen ? 'Hide email login' : 'Use email instead'} disabled={!!busy} onPress={() => setEmailOpen(!emailOpen)} />
       {emailOpen && (
         <>

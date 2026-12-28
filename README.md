@@ -75,6 +75,48 @@ supabase functions deploy generate-plan get-recipe save-price
 
 After a change to a food, a macro or a gym meal in `data/`, run `node scripts/build_seed.ts`, then `node --env-file=.env.local scripts/load_catalog.ts`. The second one updates the live project and never writes a price.
 
+## Backup and update
+
+The APK is built by EAS in the Expo account `nickhos`. EAS makes `android/` again from `app.json` for each build, so change `app.json` and never the local `android/` folder.
+
+### Before the first build
+
+The EAS environment `preview` holds these three variables and nothing else. Check with `eas env:list preview`.
+
+- `EXPO_PUBLIC_SUPABASE_URL`
+- `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+- `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`: the ID of the "Web application" client in Google Cloud, not the Android one
+
+They end up inside the APK, where anyone can read them. Never add `SUPABASE_SECRET_KEY`, `GROQ_API_KEY` or Google's client secret to EAS.
+
+### Build
+
+```
+eas build --platform android --profile preview
+```
+
+On the first build, let EAS make a new Android keystore. The free plan has a limited number of builds, so run the tests first.
+
+### Back up the signing key, right after the first build
+
+Android installs an update over the app only when both APKs are signed with the same key. If the key is lost, everyone must uninstall BabuEat first.
+
+1. Run `eas credentials --platform android` and choose the `preview` profile.
+2. Open the keystore menu and download the existing keystore.
+3. Move the file out of this folder at once, to a private place such as `C:\Users\chris\babueat-backups\`, and keep a second copy on another device.
+4. Save its passwords and key alias in a password manager.
+5. Run `git status`. No keystore and no `credentials.json` may appear.
+
+Never choose to remove or replace the keystore in EAS.
+
+### Update the app
+
+1. In `app.json`, add 1 to `android.versionCode`. Change `version` too when users should see a new number.
+2. Run the tests, then the build command above.
+3. Install the new APK over the old one. Do not uninstall the old one. The login must still be there.
+
+An older APK, with a lower `versionCode`, does not install over a newer one.
+
 ## Files
 
 | Path | Purpose |

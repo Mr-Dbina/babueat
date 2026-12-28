@@ -2,6 +2,7 @@
   "expo": {
     "name": "BabuEat",
     "slug": "babueat",
+    "owner": "nickhos",
     "scheme": "babueat",
     "version": "0.1.0",
     "platforms": ["android"],
@@ -11,12 +12,19 @@
     "backgroundColor": "#d3e8c2",
     "android": {
       "package": "com.babueat.app",
+      "versionCode": 2,
+      "allowBackup": false,
       "adaptiveIcon": {
         "backgroundColor": "#2f8f4e",
         "foregroundImage": "./assets/icon-foreground.png"
       },
       "permissions": ["android.permission.ACCESS_COARSE_LOCATION"],
-      "blockedPermissions": ["android.permission.ACCESS_FINE_LOCATION"],
+      "blockedPermissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "predictiveBackGestureEnabled": false
     },
     "plugins": [
@@ -24,8 +32,9 @@
       "expo-status-bar",
       "expo-font",
       "expo-location",
-      "expo-web-browser",
-      ["expo-splash-screen", { "backgroundColor": "#d3e8c2", "image": "./assets/bag/head.png", "imageWidth": 200 }]
-    ]
+      ["expo-splash-screen", { "backgroundColor": "#d3e8c2", "image": "./assets/bag/head.png", "imageWidth": 200 }],
+      ["react-native-nitro-google-signin", { "iosUrlScheme": "com.googleusercontent.apps.android-only-placeholder" }]
+    ],
+    "extra": { "eas": { "projectId": "8e093af8-f5ad-40f7-969b-d6e41f28aa0e" } }
   }
 }

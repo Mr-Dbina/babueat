@@ -6,7 +6,7 @@ import { LoadingScreen } from '@/screens/status';
 import { finishLink } from '@/utils/auth';
 import { readLink } from '@/utils/messages';
 
-/** Opened by the links in Supabase emails and by Google login. */
+/** Opened by the links in Supabase emails. */
 export default function AuthCallback() {
   const router = useRouter();
   const link = readLink(useLocalSearchParams<{ code?: string; error?: string; error_code?: string }>());

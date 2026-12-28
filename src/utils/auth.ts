@@ -1,9 +1,9 @@
 import { isRunningInExpoGo } from 'expo';
 import Constants from 'expo-constants';
+import { CryptoDigestAlgorithm, digestStringAsync, randomUUID } from 'expo-crypto';
 import { createURL } from 'expo-linking';
-import { openAuthSessionAsync } from 'expo-web-browser';
 import { problemText } from '@/utils/messages';
-import { googleEnabled, supabase } from '@/utils/supabase';
+import { supabase } from '@/utils/supabase';
 
 /** Where Supabase sends the user back to: `src/app/auth-callback.tsx`. It must be in the project's redirect URLs. */
 // Expo Go 58.0.7 reports itself as a bare app, so there `createURL` returns `babueat://`, which Expo Go cannot open.
@@ -42,24 +42,39 @@ export async function setNewPassword(password: string) {
 /** This phone only. It also works offline, and `useAccount` hears about it. */
 export async function logOut() {
   await supabase.auth.signOut({ scope: 'local' });
+  // Otherwise Google may remember the last account. The user is already out, so a failure here changes nothing for them.
+  try {
+    await (await loadGoogle())?.signOut();
+  } catch {}
 }
 
-/** Opens Google's page in the browser. The login itself is finished by `auth-callback.tsx`. */
-export async function openGoogle() {
-  // Supabase would otherwise show the user a page of JSON.
-  const enabled = await googleEnabled().catch((e) => {
-    throw new Error(problemText(e));
-  });
-  if (!enabled) throw new Error('Google login is not ready yet. Use your email instead.');
+/** Null in Expo Go. The import must wait for a tap there, because loading the package without its native code crashes. */
+const loadGoogle = async () => (isRunningInExpoGo() ? null : (await import('react-native-nitro-google-signin')).GoogleOneTapSignIn);
 
-  const redirectTo = callbackUrl();
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
-  });
-  if (error) throw new Error(problemText(error));
-  // The result is not used: Android can report a finished login as "dismiss", so a cancel stays silent.
-  await openAuthSessionAsync(data.url, redirectTo);
+/** Opens Android's own account picker over the app. Closing the picker is not an error. */
+export async function logInWithGoogle() {
+  const google = await loadGoogle();
+  if (!google) throw new Error('Google login works only in the installed BabuEat app, not in Expo Go. Use your email here.');
+  // The Web client ID, never the Android one: Supabase accepts only tokens made for it.
+  const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+  if (!webClientId) throw new Error(problemText({ code: 'provider_disabled' }));
+
+  // Google puts the hash inside its token. Supabase hashes the nonce itself and compares, so a stolen token is useless.
+  const nonce = randomUUID();
+  let token: string;
+  try {
+    google.configure({ webClientId, nonce: await digestStringAsync(CryptoDigestAlgorithm.SHA256, nonce) });
+    await google.checkPlayServices();
+    // Not `signIn()`: that one lists only accounts that used BabuEat before.
+    const { type, data } = await google.presentExplicitSignIn();
+    if (type === 'cancelled') return;
+    if (!data) throw { code: 'no_google_account' };
+    token = data.idToken;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'SIGN_IN_CANCELLED') return;
+    throw new Error(problemText(e));
+  }
+  check(await supabase.auth.signInWithIdToken({ provider: 'google', token, nonce }));
 }
 
 let last: { code: string; done: Promise<void> } | undefined;
